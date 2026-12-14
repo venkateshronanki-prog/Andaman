@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-v2';
-const BUILD='My Trips · build 14 Dec 2026 A';
+const CACHE='mt-v3';
+const BUILD='My Trips · build 14 Dec 2026 B';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -67,6 +67,7 @@ async function loadLocal(){for(const k of FKEYS){try{const s=await dget('mytrips
  try{const p=await dget('mytrips','kv','f_put');if(p&&typeof p==='object')SY.put=p}catch(e){}
  const ks=(await dkeys('mytrips','ph')).filter(k=>k.startsWith('vault-'));for(const k of ks){const v=await dget('mytrips','ph',k);if(typeof v==='string')VPH[k]=v}
  heal()}
+function migrate(){let ch=false;if(!F.fam.migr1){F.fam.people.forEach(p=>{if(p&&p.name==='Kiana’s mum'){p.name='Prathyusha';ch=true}});F.fam.migr1=1;if(ch)F.fam.edited=F.fam.edited||0}return ch}
 function heal(){if(!Array.isArray(F.fam.people))F.fam.people=[];F.fam.people=F.fam.people.filter(p=>p&&typeof p==='object'&&typeof p.name==='string');
  if(!Array.isArray(F.kit.templates))F.kit.templates=[];F.kit.templates=F.kit.templates.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.items));
  if(!F.vault.docs||typeof F.vault.docs!=='object')F.vault.docs={};for(const k in F.vault.docs){const d=F.vault.docs[k];if(!d||typeof d!=='object')delete F.vault.docs[k]}if(!Array.isArray(F.trips.list))F.trips.list=[];if(!Array.isArray(F.hidden.ids))F.hidden.ids=[]}
@@ -89,7 +90,7 @@ async function pull(){if(SY.busy||!cfg()||!K||document.hidden)return;SY.busy=tru
    try{const o=await unseal(f.ct);
     if(id==='vault'&&o&&o.docs&&typeof o.docs==='object'){const m=Object.assign({},F.vault.docs);let mine=false;for(const k in o.docs){const r=o.docs[k],l=m[k];if(!r||typeof r!=='object')continue;if(!l||(r.at||0)>(l.at||0))m[k]=r}for(const k in m){const l=m[k],r=o.docs[k];if(!r||(l&&(l.at||0)>(r.at||0)))mine=true}
      F.vault.docs=m;F.vault.at=Math.max(F.vault.at||0,o.at||0);heal();await saveLocal('vault');ch=true;if(mine)await change('vault')}
-    else if(o&&typeof o==='object'&&(o.at||f.at||0)>=(F[id].at||0)){F[id]=Object.assign({},F[id],o);heal();await saveLocal(id);ch=true}SY.ut[id]=d.updateTime}catch(e){}}
+    else if(o&&typeof o==='object'&&(o.at||f.at||0)>=(F[id].at||0)){F[id]=Object.assign({},F[id],o);heal();await saveLocal(id);ch=true;if(id==='fam'&&migrate())await change('fam')}SY.ut[id]=d.updateTime}catch(e){}}
   const p=await api('GET','photos',[['pageSize','300'],['mask.fieldPaths','at']]);const pd=(p.json&&p.json.documents)||[];const seen={};
   for(const d of pd){const id=d.name.split('/').pop();if(!id.startsWith('vault-'))continue;seen[id]=1;if(SY.put[id]===d.updateTime||OB.some(o=>o.p==='photos/'+id))continue;
    try{const g=await api('GET','photos/'+id);if(g.status===200){const o=await unseal(decF(g.json.fields).ct);if(o&&typeof o.img==='string'){VPH[id]=o.img;await dset('mytrips','ph',id,o.img);SY.put[id]=d.updateTime;ch=true}}}catch(e){if(e&&e.code==='denied')throw e}}
@@ -116,7 +117,7 @@ const SEED_KIT=[
  {id:'t-tech',name:'Tech',items:['Power bank','Chargers and cables','Phone holder for the cab','Offline maps downloaded','Headphones']},
  {id:'t-city',name:'City break',items:['Comfortable walking shoes','Small day bag','Umbrella','Light layers','Reusable water bottle']}];
 function seed(){let s=false;if(!F.kit.templates.length&&!F.kit.at){F.kit.templates=SEED_KIT.map(t=>Object.assign({},t,{items:t.items.slice()}));s='kit'}
- if(!F.fam.people.length&&!F.fam.at){F.fam.people=[{id:'p1',name:'Venkatesh',role:'adult'},{id:'p2',name:'Kiana’s mum',role:'expecting'},{id:'p3',name:'Kiana',role:'child'}];F.fam.seeded=1;s=s?'both':'fam'}
+ if(!F.fam.people.length&&!F.fam.at){F.fam.people=[{id:'p1',name:'Venkatesh',role:'adult'},{id:'p2',name:'Prathyusha',role:'expecting'},{id:'p3',name:'Kiana',role:'child'}];F.fam.seeded=1;F.fam.migr1=1;s=s?'both':'fam'}
  return s}
 
 /* ---------------- trips ---------------- */
@@ -190,30 +191,44 @@ function mapSvg(){const pts=[],lines=[];TRIPS.filter(t=>!t.sample).forEach((t,ti
 /* ---------------- UI ---------------- */
 let TAB='trips';
 const NAV=[['trips','Trips','<path d="M4 9h16v10a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M9 9V6a3 3 0 016 0v3"/>'],['pass','Passport','<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/>'],['family','Family','<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0112 0M14 20a4.5 4.5 0 017-3.7"/>'],['kit','Kit','<path d="M9 4h6l1 3H8z"/><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 12h6"/>']];
-function drawNav(){$('mnav').innerHTML=NAV.map(([k,l,ic])=>`<button data-tab="${k}" aria-selected="${TAB===k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('')}
+function drawNav(){$('mnav').innerHTML=NAV.map(([k,l,ic])=>`<button data-tab="${k}" aria-selected="${TAB===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('')}
 function toast(m){const t=$('mtoast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2800)}
 function syncDot(){const e=$('msync');if(!e)return;const n=OB.length;e.className='msync '+(SY.denied?'bad':!navigator.onLine||!SY.live?'off':n?'wait':'ok');e.title=SY.denied?'Sharing is blocked':!navigator.onLine?'Offline, saved on this phone':n?n+' change'+(n>1?'s':'')+' waiting':'Shared with your partner'}
 function sheet(h,cls){$('mlayer').innerHTML=`<div class="mov" id="mov"><div class="msheet ${cls||''}" role="dialog" aria-modal="true">${h}</div></div>`}
 function close(){$('mlayer').innerHTML=''}
 function render(keep){const p=$('mpane');const top=p.scrollTop;drawNav();try{({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()}catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
 let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimationFrame(softT);softT=requestAnimationFrame(()=>render(true))}
-const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="meye">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}<span class="msync" id="msync"></span><button class="mgear" data-a="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>`;
-function avatars(){const P=F.fam.people.slice(0,5);return P.length?`<div class="mav">${P.map((p,i)=>`<i style="--h:${(i*67+12)%360}" title="${esc(p.name)}">${esc((p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').slice(0,1).toUpperCase()||'•')}</i>`).join('')}</div>`:''}
-function cover(t,big){const c=t.local.collage;if(c.length>=3&&big)return `<div class="mcl n3">${c.slice(0,3).map(p=>`<img src="${p.src}" alt="" loading="lazy">`).join('')}</div>`;if(c.length)return `<img class="mcv" src="${c[0].src}" alt="" loading="lazy">`;return `<div class="mart">${(window.SCENES||{})[t.scene]||(window.SCENES||{}).sunset||''}</div>`}
+const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="mhi">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}<button class="mgear" data-a="settings" aria-label="Settings"><span class="msync" id="msync"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>`;
+function avatars(){const P=F.fam.people.slice(0,4);return P.length?`<div class="mav" aria-hidden="true">${P.map((p,i)=>`<i style="--h:${(i*67+12)%360}">${esc((p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').slice(0,1).toUpperCase()||'•')}</i>`).join('')}</div>`:''}
+function photos(t){const c=t.local.collage;if(c.length>=3)return `<div class="mph n3">${c.slice(0,3).map(p=>`<img src="${p.src}" alt="" loading="lazy">`).join('')}</div>`;if(c.length)return `<div class="mph"><img src="${c[0].src}" alt="" loading="lazy"></div>`;return `<div class="mph"><div class="mart">${(window.SCENES||{})[t.scene]||(window.SCENES||{}).sunset||''}</div></div>`}
 function openUrl(t,d){return 'trip.html?t='+encodeURIComponent(t.id)+(Number.isInteger(d)?'&d='+d:'')}
 function onThisDay(){const n=new Date(),md=String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),y=n.getFullYear();const out=[];
  TRIPS.forEach(t=>{if(t.sample)return;t.days.forEach(d=>{if(d.date.slice(5)===md&&+d.date.slice(0,4)<y)out.push({t,d,yrs:y-(+d.date.slice(0,4))})})});return out}
-function vTrips(){const tday=todayIso(),live=TRIPS.filter(t=>t.status==='live'&&!t.sample),up=TRIPS.filter(t=>t.status==='upcoming'&&!t.sample).sort((a,b)=>a.start<b.start?-1:1),done=TRIPS.filter(t=>t.status==='done'&&!t.sample).sort((a,b)=>a.start>b.start?-1:1),samples=TRIPS.filter(t=>t.sample&&!F.hidden.ids.includes(t.id));
- const n=new Date();let h=head(`${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][n.getDay()]}, ${n.getDate()} ${MONL[n.getMonth()]}`,'My Trips',avatars());
- if(installNeeded())h+=`<div class="mcard minst"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
- live.forEach(t=>{const di=t.days.findIndex(d=>d.date===tday);h+=`<a class="mlive" href="${openUrl(t)}"><div class="mlb">${cover(t,true)}</div><div class="mlt"><span class="mtag live">● Live now</span><h2>${esc(t.title)}</h2><p>Day ${di+1} of ${t.days.length} · ${esc(t.days[di]?t.days[di].title:'')}</p><span class="mgo">Open today’s plan →</span></div></a>`});
- up.forEach((t,i)=>{const dd=Math.round(dnum(t.start)-dnum(tday)),pk=packPct(t);h+=`<a class="mnext${i?' small':''}" href="${openUrl(t)}"><div class="mring" style="--p:${Math.max(4,Math.min(100,100-dd))}"><b>${dd}</b><small>day${dd===1?'':'s'}</small></div><div><span class="mtag">Coming up</span><h2>${esc(t.title)}</h2><p>${esc(fmtRange(t.start,t.end))}</p><div class="mready"><span>Packing ${pk}%</span><span>${t.local.collage.length} photos</span></div></div></a>`});
- const otd=onThisDay();if(otd.length){const o=otd[0];h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}"><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></a>`}
- h+=`<div class="msec"><h2>Completed</h2><span>${done.length} trip${done.length===1?'':'s'}</span></div>`;
- h+=done.length?`<div class="mgrid">${done.map(t=>`<a class="mtile" href="${openUrl(t)}" aria-label="${esc(t.title)}, completed"><div class="mtc">${cover(t,true)}<span class="mstamp">Completed<br><small>${MON[isoP(t.end).mo]} ${isoP(t.end).y}</small></span></div><div class="mtt"><b>${esc(t.title)}</b><small>${esc(fmtRange(t.start,t.end))}</small><div class="mtm"><span>${t.days.length} days</span><span>${t.local.photos} photos</span><span>${Object.keys(t.places).length} places</span></div></div></a>`).join('')}</div>`:'<div class="mcard mempty">Finished trips land here with their photos and memories.</div>';
- h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, builds the trip with its own brand-new look, and adds it here. It shows up on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
- if(samples.length)h+=`<div class="msec"><h2>Try the new trip design</h2></div>${samples.map(t=>`<div class="mcard msample"><a href="${openUrl(t)}"><b>${esc(t.title)}</b><small>A sample trip that shows the new look future trips will get. Nothing here is real.</small></a><button class="mlink" data-a="hidesample" data-id="${esc(t.id)}">Hide</button></div>`).join('')}`;
- h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h}
+let TQ='',TF='all';
+function tripCard(t){const tday=todayIso(),e=isoP(t.end),s=isoP(t.start);let pill='',go='Open trip';
+ if(t.status==='live'){const di=t.days.findIndex(d=>d.date===tday);pill=`<span class="mpill live">● Live · day ${di+1} of ${t.days.length}</span>`;go='Open today’s plan'}
+ else if(t.status==='upcoming'){const dd=Math.round(dnum(t.start)-dnum(tday));pill=`<span class="mpill soon">In ${dd} day${dd===1?'':'s'}</span>`;go='Get ready'}
+ else{pill=`<span class="mpill done">Completed</span>`;go='Open memories'}
+ const pk=t.status==='upcoming'?`<span>Packing ${packPct(t)}%</span>`:'';
+ return `<a class="mtrip" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop">${pill}${t.sample?'<span class="mpill">Sample</span>':''}</div>${t.status==='done'?`<span class="mstamp" aria-hidden="true">Completed<br><small>${MON[e.mo]} ${e.y}</small></span>`:''}
+  <div class="mbot"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta"><span>${t.days.length} days</span><span>${t.local.photos} photos</span><span>${Object.keys(t.places).length} places</span>${pk}</div><div class="mgo"><span>${go}</span><i aria-hidden="true">→</i></div></div></a>`}
+function tripMatches(t){if(TF==='live'&&t.status!=='live')return false;if(TF==='soon'&&t.status!=='upcoming')return false;if(TF==='done'&&t.status!=='done')return false;
+ if(!TQ)return true;const q=TQ.toLowerCase();return (t.title+' '+t.short+' '+t.route+' '+Object.values(t.places).map(p=>p.n+' '+(p.st||'')).join(' ')+' '+t.days.map(d=>d.title).join(' ')).toLowerCase().includes(q)}
+function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
+ const list=TRIPS.filter(t=>(!t.sample||!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
+ el.className='mcar'+(list.length===1?' one':'');el.innerHTML=list.length?list.map(tripCard).join(''):`<div class="mcard mempty" style="flex:1">${TQ?'No trip matches “'+esc(TQ)+'”.':'Nothing here yet.'}</div>`}
+function firstName(){const a=F.fam.people.find(p=>p&&p.role==='adult'&&p.name);return a?a.name.split(' ')[0]:''}
+function vTrips(){const P=passport(),nm=firstName(),hr=new Date().getHours();
+ let h=head(esc(nm?(hr<12?'Good morning, ':hr<17?'Good afternoon, ':'Good evening, ')+nm:'Welcome back'),'My Trips',avatars());
+ if(installNeeded())h+=`<div class="mcard"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
+ h+=`<label class="msearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="mq" type="search" placeholder="Search trips, places, days" value="${esc(TQ)}" autocomplete="off" aria-label="Search trips"></label>`;
+ h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
+ h+=`<div id="mcards" class="mcar"></div>`;
+ h+=`<div class="mquick">${[[P.trips,'trips'],[P.days,'days away'],[P.photos,'photos'],[P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
+ const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
+ h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi" aria-hidden="true">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, gives it a brand-new look and adds it here, on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
+ h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h;drawCards()}
+
 function packPct(t){try{const st=t.local.state;if(!st||!t.def)return 0;const ess=t.def.ess||[];let tot=0,n=0;const off=(t.def.todo||[]).length;ess.forEach(([a,b],si)=>(b||[]).forEach((_,i)=>{tot++;if(st.syn.chk[(si+off)+'-'+i])n++}));(st.syn.meta&&st.syn.meta.lists||[]).forEach(l=>(l.items||[]).forEach((_,i)=>{tot++;if(st.syn.chk['k'+String(l.id).replace(/[^\w-]/g,'')+'-'+i])n++}));return tot?Math.round(100*n/tot):0}catch(e){return 0}}
 function installNeeded(){try{const sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);return !sa&&lsGet('mt_nohint','')!=='1'}catch(e){return false}}
 function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4).join(' · ');
@@ -231,7 +246,7 @@ function pDesc(p){const t=todayIso();if(p.role==='expecting'){if(p.due){const w=
  if(p.dob){const a=ageOn(p.dob);if(a===0||p.role==='baby'){const m=monthsOn(p.dob);return m!=null?m+' month'+(m===1?'':'s')+' old':''}return a!=null?a+' years old':''}return (ROLES.find(r=>r[0]===p.role)||['','Adult'])[1]}
 function vFamily(){let h=head('People and papers','Family');
  h+=`<div class="mpeople">${F.fam.people.map((p,i)=>`<button class="mperson" data-a="person" data-i="${i}"><i style="--h:${(i*67+12)%360}">${esc((p.name||'?').slice(0,1).toUpperCase())}</i><b>${esc(p.name)}</b><small>${esc(pDesc(p))}</small></button>`).join('')}<button class="mperson add" data-a="person" data-i="-1"><i>+</i><b>Add someone</b><small>Family or friends</small></button></div>`;
- if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">I filled in names from the Andaman trip. Tap a person to fix names, dates of birth and the due date.</p>`;
+ if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">Names come from the Andaman trip. Tap a person to add dates of birth and the due date.</p>`;
  const alerts=docAlerts();if(alerts.length)h+=`<div class="mcard malert">${alerts.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`;
  const ids=Object.keys(F.vault.docs).filter(k=>!F.vault.docs[k].del).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
  h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',has?'':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<button class="mbtn" data-a="vadd">+ Add a document</button></div>`;
@@ -310,19 +325,31 @@ function ipick(){const pk=document.createElement('input');pk.type='file';pk.acce
    def.id=s.id;if((await seal(def)).length>700000){err('This trip file is too big to share between phones. Ask Claude to add it to the app instead.');return}
    F.trips.list=F.trips.list.filter(x=>x&&x.id!==s.id);F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+s.id,await seal(def));await change('trips');close();await refreshTrips();toast('Trip added: '+s.title)}
   catch(e){err('Could not read that file.')}};pk.click()}
+const SW_COL={paper:['#F5F0E6','#C64F33'],sepia:['#F1E6D2','#9C4A1F'],ink:['#14171D','#F07A5C'],mono:['#FFFFFF','#121212'],ocean:['#EDF3F5','#0E6E87'],coral:['#F6EFEA','#D44E2A'],midnight:['#1A1B1F','#FFFFFF'],ember:['#121214','#F26A2E'],aurora:['#0D1514','#2FD3B7'],violet:['#120F1A','#9B7BFF'],sky:['#E6F0F3','#2F7F95'],mint:['#E7F2EB','#2A7F5E'],blush:['#F7EAEC','#B84865'],dusk:['#17202A','#7FC4D6']};
+function lookHtml(){const P=window.MTP;if(!P)return'';const c=P.cur(),U=P.UI[c.ui];
+ return `<div class="mset"><small class="meye">Look</small><div class="mlooks">${Object.keys(P.UI).map(k=>`<button class="mlook" data-ui="${k}" aria-pressed="${k===c.ui}"><span class="mprev ${k}"><i></i><i></i><em></em></span><b>${esc(P.UI[k].name)}</b><small>${esc(P.UI[k].note)}</small></button>`).join('')}</div>
+ <small class="meye">${esc(U.name)} themes</small><div class="mthemes"><button data-th="auto" aria-pressed="${c.th==='auto'}"><i style="background:linear-gradient(135deg,${SW_COL[U.light][0]} 50%,${SW_COL[U.dark][0]} 50%)"></i>Match phone</button>${Object.keys(U.themes).map(k=>`<button data-th="${k}" aria-pressed="${c.th===k}"><i style="background:linear-gradient(135deg,${SW_COL[k][0]} 55%,${SW_COL[k][1]} 55%)"></i>${esc(U.themes[k])}</button>`).join('')}</div>
+ <small class="meye">Inside each trip</small><div class="mseg" role="group" aria-label="Inside each trip"><button data-uitrip="0" aria-pressed="${P.get('mt_uitrip','0')!=='1'}">Trip’s own design</button><button data-uitrip="1" aria-pressed="${P.get('mt_uitrip','0')==='1'}">My look</button></div></div>`}
+function a11yHtml(){const P=window.MTP;if(!P)return'';const fs=P.get('an_fs','m');
+ const notes={mt_bold:'Heavier letters everywhere',mt_hc:'Darker text and lines',mt_rm:'No sliding, falling or moving effects',mt_rt:'Solid backgrounds instead of see-through glass',mt_big:'Taller buttons and tabs',mt_sp:'More room between lines and letters',mt_lbl:'Icons only in the bottom bar'};
+ return `<div class="mset"><small class="meye">Accessibility</small><div><b style="font-size:.9em">Text size</b><div class="mfs" role="group" aria-label="Text size">${[['s','A','15px'],['m','A','17px'],['l','A','19px'],['xl','A','22px'],['xxl','A','25px']].map(([k,l,z])=>`<button data-fs="${k}" aria-pressed="${fs===k}" aria-label="Text size ${k.toUpperCase()}"><span style="font-size:${z}">${l}</span></button>`).join('')}</div></div>
+ <div class="mcard" style="padding:4px 14px">${P.A11Y.map(([k,a,l])=>`<label class="mswr"><span><b>${esc(l)}</b><small>${esc(notes[k]||'')}</small></span><input type="checkbox" data-a11y="${k}" ${P.get(k,'0')==='1'?'checked':''}></label>`).join('')}</div>
+ <p class="mnote" style="margin:0">These apply to this phone only, on the home screen and inside every trip.</p></div>`}
 function settingsSheet(){const c=cfg();sheet(`<h2>Settings</h2>
+ ${lookHtml()}
+ ${a11yHtml()}
  <div class="mcard"><small class="meye">Sharing</small><div>${!c?'Not set up':SY.denied?'Blocked. Check the Firebase rules.':SY.live?'Connected. Family, Kit and documents are shared with your partner.':'Offline right now. Changes are saved here and sent later.'}</div>${OB.length?`<small>${OB.length} change${OB.length>1?'s':''} waiting to send</small>`:''}</div>
  <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Reload latest version</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
- <div><small class="meye">Text size (this phone)</small><div class="mfs">${[['s','Small'],['m','Normal'],['l','Large'],['xl','Extra large']].map(([k,l])=>`<button data-fs="${k}" aria-pressed="${lsGet('an_fs','m')===k}">${l}</button>`).join('')}</div></div>
  <p class="mnote">${esc(BUILD)}</p>
  <div class="mrow"><button class="mbtn plain" data-a="lock">Lock (forget passphrase)</button><button class="mbtn" data-a="close">Done</button></div>`);
  storeInfo()}
+function refreshSheetLook(){const s=document.querySelector('.msheet');if(!s)return;const t=s.scrollTop;settingsSheet();const n=document.querySelector('.msheet');if(n)n.scrollTop=t}
 async function storeInfo(){try{const e=$('mstore');if(!e)return;let t='';if(navigator.storage&&navigator.storage.estimate){const s=await navigator.storage.estimate();t=Math.round((s.usage||0)/1048576)+' MB used'+(s.quota?' of about '+Math.round(s.quota/1048576/1024*10)/10+' GB available':'')}
  let pers='';try{if(navigator.storage&&navigator.storage.persisted)pers=(await navigator.storage.persisted())?' · protected from automatic clean-up':''}catch(x){}
  e.textContent=(t||'Not available on this browser')+pers}catch(x){}}
 async function reloadLatest(){if(!navigator.onLine){toast('You are offline. Everything keeps working from this phone.');return}
- try{const c=await caches.open(CACHE);const L=['./','index.html','trip.html','home.js','home.css','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json','sw.js'];
+ try{const c=await caches.open(CACHE);const L=['./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json','sw.js'];
   try{const r=await fetch('docs.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(u=>L.push(u))}catch(x){}
   try{const r=await fetch('trips.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css);(x&&x.docs||[]).forEach(d=>L.push(d))})}catch(x){}
   const first=await fetch('index.html',{cache:'reload'});if(!first||!first.ok){toast('Could not reach the server. Nothing was changed.');return}
@@ -335,7 +362,11 @@ document.addEventListener('click',async e=>{try{
  if(e.target.id==='mov'){close();return}
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(b.dataset.tab){TAB=b.dataset.tab;render();return}
- if(b.dataset.fs){lsSet('an_fs',b.dataset.fs);const r=document.documentElement;b.dataset.fs==='m'?r.removeAttribute('data-fs'):r.setAttribute('data-fs',b.dataset.fs);document.querySelectorAll('.mfs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return}
+ if(b.dataset.fs){window.MTP.set('an_fs',b.dataset.fs);document.querySelectorAll('.mfs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render(true);return}
+ if(b.dataset.ui){window.MTP.set('mt_ui',b.dataset.ui);render(true);refreshSheetLook();return}
+ if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
+ if(b.dataset.uitrip){window.MTP.set('mt_uitrip',b.dataset.uitrip);document.querySelectorAll('[data-uitrip]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));toast(b.dataset.uitrip==='1'?'Trips will use your look':'Trips keep their own design');return}
+ if(b.dataset.tf){TF=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawCards();return}
  if(a==='close')close();
  else if(a==='settings')settingsSheet();
  else if(a==='person')personSheet(+b.dataset.i);
@@ -356,9 +387,9 @@ document.addEventListener('click',async e=>{try{
  else if(a==='reload')reloadLatest();
  else if(a==='lock'){if(!arm(b,'lock','Tap again to lock'))return;await dset('mytrips','kv','key',undefined);await dset('an-trip','kv','key',undefined);location.reload()}
  }catch(err){try{console.warn(err)}catch(x){}toast('Something went wrong. Please try again.')}});
-document.addEventListener('input',e=>{if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
+document.addEventListener('input',e=>{if(e.target.id==='mq'){TQ=e.target.value.trim().slice(0,60);drawCards();return}if(e.target.dataset&&e.target.dataset.a11y){window.MTP.set(e.target.dataset.a11y,e.target.checked?'1':'0');render(true);return}if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
  if(e.target.id==='pr'){const l=$('pdl');if(l)l.firstChild.textContent=e.target.value==='expecting'?'Due date':'Date of birth'}});
-document.addEventListener('change',e=>{if(e.target.id==='cxc'){lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11y){const v=e.target.checked?'1':'0';if(window.MTP.get(e.target.dataset.a11y,'0')!==v){window.MTP.set(e.target.dataset.a11y,v);render(true)}return}if(e.target.id==='cxc'){lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}});
 (function(){let y0=0,ok=false;document.addEventListener('touchstart',e=>{const p=$('mpane');ok=!!p&&p.contains(e.target)&&p.scrollTop<=0&&e.touches.length===1&&!$('mlayer').childElementCount;if(ok)y0=e.touches[0].clientY},{passive:true});
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 
@@ -367,7 +398,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
-async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');
+async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
  await buildTrips();render();pull();flush();

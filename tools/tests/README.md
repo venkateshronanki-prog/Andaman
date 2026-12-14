@@ -9,3 +9,6 @@ Browser tests (Playwright + Chromium) with an in-memory Firestore. Nothing here 
     OLD_APP=/path/to/pre-my-trips-copy python3 tools/tests/t_upgrade.py   # upgrade from the old Andaman app
 
 `OLD_APP` is a copy of the repo at commit 2e45081 (the last Andaman-only version).
+
+- `t_looks.py`: every style and theme in Settings, the accessibility switches, "My look" inside trips, and fit on an iPhone 16 Pro sized screen (402x874 with notch and home-bar insets).
+- `shots.py`: screenshots of each look into the shots folder, for eyeballing.

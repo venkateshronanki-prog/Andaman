@@ -4,23 +4,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import SHOTS, Env, PASS, ist, stage, chk, summary, setkey
 
 async def fits(pg):
-    return await pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#mpane *,#pane *')].every(e=>{const r=e.getBoundingClientRect();return r.width===0||r.right<=innerWidth+2||e.closest('.chips,.mstrip,.dchips,.mbars,svg,.vc,.mvc')})")
+    return await pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#mpane *,#pane *')].every(e=>{const r=e.getBoundingClientRect();return r.width===0||r.right<=innerWidth+2||e.closest('.mcar,.mchips,.chips,.mstrip,.dchips,.mbars,svg,.vc,.mvc')})")
 
 async def main():
     root = stage()
     async with Env(root, 8951) as E:
         # ---------- offline: everything opens from the phone after one online visit ----------
         A = await E.phone(clock=ist(2026, 12, 14, 10, 0))
-        await setkey(A, E.url); await A.goto(E.url); await A.wait_for_selector('.mtile', timeout=15000)
+        await setkey(A, E.url); await A.goto(E.url); await A.wait_for_selector('.mtrip', timeout=15000)
         await A.wait_for_function("navigator.serviceWorker&&navigator.serviceWorker.controller!==undefined", timeout=10000)
         await A.wait_for_timeout(2500)
         await A.goto(E.url + 'trip.html?t=coorg-sample'); await A.wait_for_selector('nav button'); await A.wait_for_timeout(1500)
-        await A.goto(E.url); await A.wait_for_selector('.mtile'); await A.wait_for_timeout(1500)
+        await A.goto(E.url); await A.wait_for_selector('.mtrip'); await A.wait_for_timeout(1500)
         await A.ctx.set_offline(True)
         await A.reload(); await A.wait_for_timeout(2000)
-        chk('offline: My Trips opens from the phone', await A.evaluate("!!document.querySelector('.mtile')"), await A.evaluate("document.body.innerText.slice(0,200)"))
+        chk('offline: My Trips opens from the phone', await A.evaluate("!!document.querySelector('.mtrip')"), await A.evaluate("document.body.innerText.slice(0,200)"))
         chk('offline: small Offline badge shows', await A.evaluate("!document.getElementById('moff').hidden"))
-        await A.click('.mtile'); await A.wait_for_selector('nav button', timeout=10000); await A.wait_for_timeout(800)
+        await A.click('.mtrip'); await A.wait_for_selector('nav button', timeout=10000); await A.wait_for_timeout(800)
         chk('offline: Andaman memories open', 'Imagicaa' in await A.evaluate("document.getElementById('pane').innerText"))
         await A.evaluate("document.querySelector('[data-t=book]').click()"); await A.wait_for_timeout(300)
         await A.evaluate("document.querySelector('[data-doc]').click()"); await A.wait_for_timeout(2500)
@@ -34,14 +34,14 @@ async def main():
         # ---------- Firestore refuses, or is down ----------
         E.fs.deny = True
         B = await E.phone(clock=ist(2026, 12, 14, 10, 0))
-        await setkey(B, E.url); await B.goto(E.url); await B.wait_for_selector('.mtile', timeout=15000); await B.wait_for_timeout(1500)
+        await setkey(B, E.url); await B.goto(E.url); await B.wait_for_selector('.mtrip', timeout=15000); await B.wait_for_timeout(1500)
         chk('sharing blocked: home still works and says so', await B.evaluate("document.getElementById('msync').className.includes('bad')"))
         await B.click('[data-tab=kit]'); await B.evaluate("document.querySelector('.mkt.add').click()"); await B.fill('#tn', 'X'); await B.fill('#ti', 'a'); await B.evaluate("document.querySelector('[data-a=tsave]').click()"); await B.wait_for_timeout(500)
         chk('sharing blocked: edits still saved on the phone', 'X' in await B.evaluate("document.querySelector('.mkit').innerText"))
         chk('sharing blocked: no errors', not B.errs, B.errs[:3]); E.fs.deny = False; await B.ctx.close()
         E.fs.down = True
         C = await E.phone(clock=ist(2026, 12, 14, 10, 0))
-        await setkey(C, E.url); await C.goto(E.url); await C.wait_for_selector('.mtile', timeout=15000); await C.wait_for_timeout(1500)
+        await setkey(C, E.url); await C.goto(E.url); await C.wait_for_selector('.mtrip', timeout=15000); await C.wait_for_timeout(1500)
         await C.click('[data-tab=family]'); await C.evaluate("document.querySelectorAll('.mperson')[0].click()"); await C.fill('#pn', 'Venky'); await C.evaluate("document.querySelector('[data-a=psave]').click()"); await C.wait_for_timeout(600)
         ob = await C.evaluate("__home.OB.length")
         chk('server down: change waits in the outbox', ob >= 1, ob)
@@ -54,20 +54,20 @@ async def main():
         await D.evaluate("""new Promise(r=>{const q=indexedDB.open('mytrips');q.onsuccess=()=>{const t=q.result.transaction('kv','readwrite');const s=t.objectStore('kv');
           s.put('not-encrypted','f_fam');s.put({x:1},'f_kit');s.put('garbage','tripdef:coorg-sample');s.put(42,'f_ob');t.oncomplete=()=>r(1)}})""")
         await D.evaluate("localStorage.setItem('mt_rates','{bad');localStorage.setItem('mt_tab','nope')")
-        await D.goto(E.url); await D.wait_for_selector('.mtile', timeout=15000); await D.wait_for_timeout(1200)
-        chk('corrupt phone data: home still opens', await D.evaluate("!!document.querySelector('.mtile')"))
+        await D.goto(E.url); await D.wait_for_selector('.mtrip', timeout=15000); await D.wait_for_timeout(1200)
+        chk('corrupt phone data: home still opens', await D.evaluate("!!document.querySelector('.mtrip')"))
         for t in ['pass', 'family', 'kit']:
             await D.click(f'[data-tab={t}]'); await D.wait_for_timeout(250)
         chk('corrupt phone data: every tab draws', not D.errs, D.errs[:3])
         open(root + '/trips.json', 'w').write('{not json')
         await D.evaluate("localStorage.setItem('mt_tab','trips')")
         await D.goto(E.url)
-        try: await D.wait_for_selector('.mtile', timeout=15000)
+        try: await D.wait_for_selector('.mtrip', timeout=15000)
         except Exception: print('DBG', await D.evaluate("document.body.innerText.slice(0,300)"), D.errs, D.url)
         await D.wait_for_timeout(1000)
-        chk('broken trips.json: home still opens with the saved list', await D.evaluate("!!document.querySelector('.mtile')"))
+        chk('broken trips.json: home still opens with the saved list', await D.evaluate("!!document.querySelector('.mtrip')"))
         open(root + '/trips.json', 'w').write(json.dumps([{"id": "coorg-sample", "file": "t-coorg-sample.bin", "css": "t-coorg-sample.css", "sample": True}, {"id": "missing", "file": "t-missing.bin"}]))
-        await D.goto(E.url); await D.wait_for_selector('.mtile', timeout=15000); await D.wait_for_timeout(1000)
+        await D.goto(E.url); await D.wait_for_selector('.mtrip', timeout=15000); await D.wait_for_timeout(1000)
         chk('a listed trip file that is missing is skipped', not D.errs, D.errs[:3])
         await D.goto(E.url + 'trip.html?t=missing'); await D.wait_for_timeout(1500)
         chk('opening a missing trip shows a friendly message', 'could not open' in (await D.evaluate("document.body.innerText")).lower())
@@ -78,7 +78,7 @@ async def main():
         W = await E.phone()
         await W.goto(E.url); await W.wait_for_selector('#pp'); await W.fill('#pp', 'wrong-pass'); await W.click('#pb'); await W.wait_for_timeout(2500)
         chk('wrong passphrase is refused', 'did not work' in await W.evaluate("document.body.innerText"))
-        await W.fill('#pp', PASS.upper()); await W.click('#pb'); await W.wait_for_selector('.mtile', timeout=15000)
+        await W.fill('#pp', PASS.upper()); await W.click('#pb'); await W.wait_for_selector('.mtrip', timeout=15000)
         chk('passphrase in capitals still works', True)
         await W.goto(E.url + 'trip.html?t=andaman'); await W.wait_for_selector('nav button')
         await W.evaluate("document.querySelector('[data-a=settings]').click()"); await W.wait_for_timeout(200)
@@ -103,7 +103,7 @@ async def main():
                             await L.evaluate("(t)=>document.querySelector('[data-t='+t+']').click()", tb); await L.wait_for_timeout(150)
                             if not await fits(L): ok = False; bad.append(t + ':' + tb)
                     if dev == 'iPhone SE' and scheme == 'dark' and fs == 'm':
-                        await L.evaluate("localStorage.setItem('mt_tab','trips')"); await L.goto(E.url); await L.wait_for_selector('.mtile'); await L.screenshot(path=SHOTS + '/dark_home.png')
+                        await L.evaluate("localStorage.setItem('mt_tab','trips')"); await L.goto(E.url); await L.wait_for_selector('.mtrip'); await L.screenshot(path=SHOTS + '/dark_home.png')
                         await L.goto(E.url + 'trip.html?t=coorg-sample'); await L.wait_for_selector('nav button'); await L.wait_for_timeout(400); await L.screenshot(path=SHOTS + '/dark_sample.png')
                     chk(f'layout fits: {dev}, {scheme}, text {fs}', ok and not L.errs, (bad, L.errs[:2]))
                     await L.ctx.close()
@@ -121,7 +121,7 @@ async def main():
                     elif r < .1:
                         await M.goto(E.url + random.choice(['', 'trip.html?t=andaman', 'trip.html?t=coorg-sample'])); await M.wait_for_timeout(700)
                     else:
-                        els = await M.query_selector_all("button:not([data-a=lock]):not([data-a=reload]):not([data-a=pdel]):not([data-a=tdel]):not([data-a=vdel]):not([data-a=udel]),[data-tab],[data-t],[data-d],a.mtile,.mtback")
+                        els = await M.query_selector_all("button:not([data-a=lock]):not([data-a=reload]):not([data-a=pdel]):not([data-a=tdel]):not([data-a=vdel]):not([data-a=udel]),[data-tab],[data-t],[data-d],a.mtrip,.mtback")
                         vis = [e for e in els if await e.is_visible()]
                         if vis:
                             e = random.choice(vis)

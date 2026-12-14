@@ -32,7 +32,7 @@ async def main():
         # ---------- family ----------
         await A.click('[data-tab=family]'); await A.wait_for_timeout(300)
         ppl = await A.evaluate("[...document.querySelectorAll('.mperson b')].map(e=>e.innerText)")
-        chk('family is pre-filled from the Andaman trip', ppl[:3] == ['Venkatesh', 'Kiana’s mum', 'Kiana'], ppl)
+        chk('family is pre-filled from the Andaman trip', ppl[:3] == ['Venkatesh', 'Prathyusha', 'Kiana'], ppl)
         await A.evaluate("document.querySelectorAll('.mperson')[2].click()"); await A.wait_for_timeout(200)
         await A.fill('#pd', '2021-05-20'); await A.evaluate("document.querySelector('[data-a=psave]').click()"); await A.wait_for_timeout(400)
         kid = await A.evaluate("document.querySelectorAll('.mperson small')[2].innerText")
