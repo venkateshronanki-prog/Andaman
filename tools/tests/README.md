@@ -13,3 +13,4 @@ Browser tests (Playwright + Chromium) with an in-memory Firestore. Nothing here 
 - `t_looks.py`: every style and theme in Settings, the accessibility switches, "My look" inside trips, and fit on an iPhone 16 Pro sized screen (402x874 with notch and home-bar insets).
 - `shots.py`: screenshots of each look into the shots folder, for eyeballing.
 - `shots_ipad.py`: iPad portrait and landscape screenshots of each look.
+- `t_vault.py`: personal documents from the Andaman trip go into the family vault; trip papers stay; no duplicates across phones; deletions stick.

@@ -12,7 +12,7 @@ const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const CACHE='mt-v3';
-const BUILD='My Trips · build 15 Dec 2026 C';
+const BUILD='My Trips · build 15 Dec 2026 D';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -167,6 +167,48 @@ async function buildTrips(){const list=[];try{list.push(await andamanSummary())}
 function legKm(t){let km=0;for(let i=1;i<t.legs.length;i++){const a=t.places[t.legs[i-1]],b=t.places[t.legs[i]];if(a&&b)km+=hav(a.la,a.lo,b.la,b.lo)}return Math.round(km)}
 let refreshing=false;async function refreshTrips(){if(refreshing||!K)return;refreshing=true;try{await buildTrips();soft()}finally{refreshing=false}}
 
+
+/* ---------------- documents from the Andaman trip into the family vault ----------------
+   Only personal documents (Aadhaar, passport, PAN, licence, insurance cards, vaccination and similar) are copied.
+   Tickets, boarding passes, hotel vouchers and other trip papers stay in the trip. The trip itself is not changed. */
+const DOC_TRIP=/(ticket|boarding|flight|ferry|makruzz|nautika|green ocean|indigo|\b6e\b|hotel|resort|booking|voucher|confirmation|itinerary|\bpnr\b|check.?in|imagica|reservation|receipt|invoice|travel insurance|cruise|\bbus\b|train|irctc|tour|entry pass|permit|cab|taxi|bill)/i;
+const DOC_PERS=/(aadhaa?r|aadhar|passport|\bpan\b|pan card|permanent account|driving|licen[cs]e|\bdl\b|voter|\bepic\b|birth cert|vaccin|immuni[sz]|health card|medical|prescription|blood group|school id|student id|\bid card\b|identity|ration|ayushman|\babha\b|marriage cert|\bvisa\b|insurance|mediclaim|\boci\b|senior citizen|digi ?locker|e-?aadhaar)/i;
+function docKind(n){n=String(n||'');if(DOC_TRIP.test(n))return 'trip';if(DOC_PERS.test(n))return 'personal';return 'other'}
+const udNm=u=>{const m=/^data:[^;,]+;name=([^;,]*)[;,]/.exec(u||'');try{return m?decodeURIComponent(m[1]):'Document'}catch(e){return 'Document'}};
+function docOwner(n){const low=String(n||'').toLowerCase();const p=F.fam.people.find(p=>{const f=String(p&&p.name||'').toLowerCase().split(/\s+/)[0];return f.length>=3&&low.includes(f)});return p?p.name:''}
+let ANID=null;async function anId(){if(ANID)return ANID;const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...RAW,...te.encode('trip')])));return ANID=[...h].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function anApi(path,qs){const c=cfg();if(!c)throw{code:'nocfg'};const url=`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(c.projectId)}/databases/${encodeURIComponent(c.databaseId||'(default)')}/documents/trips/${await anId()}/${path}`;
+ const q=new URLSearchParams();q.set('key',c.apiKey);(qs||[]).forEach(([k,v])=>q.append(k,v));let r;try{r=await fetch(url+'?'+q)}catch(e){throw{code:'unavailable'}}
+ let j=null;try{j=await r.json()}catch(e){}if(r.ok)return{status:r.status,json:j||{}};if(r.status===404)return{status:404,json:null};throw{code:r.status===401||r.status===403?'denied':'unavailable'}}
+/* every document added in the Andaman trip: from this phone, plus any only in the shared trip space */
+async function anDocs(remote){const out={};
+ try{if(await dexists(AN.db))for(const k of await dkeys(AN.db,'ph')){if(!k.startsWith('ud-'))continue;const v=await dget(AN.db,'ph',k);if(typeof v==='string'&&v.startsWith('data:'))out[k]=v}}catch(e){}
+ if(remote&&cfg()&&navigator.onLine){try{let tok='';for(let pg=0;pg<10;pg++){const qs=[['pageSize','300'],['mask.fieldPaths','at']];if(tok)qs.push(['pageToken',tok]);const r=await anApi('photos',qs);const L=(r.json&&r.json.documents)||[];
+   for(const d of L){const id=d.name.split('/').pop();if(!id.startsWith('ud-')||out[id])continue;try{const g=await anApi('photos/'+id);if(g.status===200){const o=await unseal(decF(g.json.fields).ct);if(o&&typeof o.img==='string'&&o.img.startsWith('data:'))out[id]=o.img}}catch(e){}}
+   tok=r.json&&r.json.nextPageToken;if(!tok)break}lsSet('mt_anscan','1')}catch(e){}}
+ return out}
+async function addFromAn(id,url,force){const vid='vault-an-'+id.slice(3).replace(/[^\w-]/g,''),ex=F.vault.docs[vid];if(ex&&!(force&&ex.del))return false;
+ const name=udNm(url).replace(/[;,]/g,' ').slice(0,60)||'Document',pdf=/^data:application\/pdf/i.test(url);
+ url=url.replace(/^(data:[^;,]+)(;name=[^;,]*)?(;base64,)/,'$1;name='+encodeURIComponent(name)+'$3');VPH[vid]=url;await dset('mytrips','ph',vid,url);
+ const big=url.length>700000;F.vault.docs[vid]={name,owner:docOwner(name),exp:'',pdf,at:Date.now(),local:big?DEV:'',from:'Andaman trip'};if(!big)queuePh(vid);return true}
+/* automatic: personal documents only, once the shared vault is known (so a document deleted from the vault is not brought back) */
+let anBusy=false;async function anImport(){if(anBusy||!K)return;if(cfg()&&!SY.live)return;anBusy=true;
+ try{const all=await anDocs(lsGet('mt_anscan','')!=='1');let n=0;for(const id in all)if(docKind(udNm(all[id]))==='personal'&&await addFromAn(id,all[id]))n++;
+  if(n){await change('vault');if(TAB==='family')render(true);toast(n+' personal document'+(n>1?'s':'')+' added to the vault from the Andaman trip')}}catch(e){}finally{anBusy=false}}
+/* by hand: see everything in the Andaman trip and choose */
+async function anSheet(){sheet(`<h2>Documents from the Andaman trip</h2><p class="mnote" style="margin:0" id="anl">Looking for documents…</p>`);
+ const all=await anDocs(true);const ids=Object.keys(all).sort((a,b)=>udNm(all[a]).localeCompare(udNm(all[b])));const box=document.querySelector('.msb');if(!box)return;
+ if(!ids.length){box.innerHTML=`<p class="mnote" style="margin:0">No documents were added in the Andaman trip on this phone or in the shared space. The built-in tickets and hotel vouchers are trip documents, so they stay in the trip.</p>`;return}
+ const row=id=>{const u=all[id],n=udNm(u),k=docKind(n),vid='vault-an-'+id.slice(3).replace(/[^\w-]/g,''),inV=F.vault.docs[vid]&&!F.vault.docs[vid].del,gone=F.vault.docs[vid]&&F.vault.docs[vid].del;
+  return `<label class="mswr"><span><b>${esc(n)}</b><small>${inV?'Already in the vault':gone?'Removed from the vault earlier':k==='personal'?'Personal document':k==='trip'?'Trip document, stays in the trip':'Not sure. Tick it if it is a personal document'}${/^data:application\/pdf/i.test(u)?' · PDF':' · Photo'}</small></span><input type="checkbox" data-an="${esc(id)}" ${inV?'checked disabled':k==='personal'&&!gone?'checked':''}></label>`};
+ const P=ids.filter(i=>docKind(udNm(all[i]))!=='trip'),T=ids.filter(i=>docKind(udNm(all[i]))==='trip');
+ box.innerHTML=`<p class="mnote" style="margin:0">Personal documents are ticked. Trip papers like tickets and hotel vouchers are left in the trip.</p>
+  ${P.length?`<div class="mcard" style="padding:4px 14px">${P.map(row).join('')}</div>`:'<p class="mnote">No personal documents found.</p>'}
+  ${T.length?`<small class="meye">Trip documents</small><div class="mcard" style="padding:4px 14px">${T.map(row).join('')}</div>`:''}
+  <button class="mbtn" data-a="anadd">Add ticked documents to the vault</button>`;anSheet.all=all}
+async function anAdd(){const all=anSheet.all||{};let n=0;for(const c of document.querySelectorAll('[data-an]'))if(c.checked&&!c.disabled&&all[c.dataset.an]&&await addFromAn(c.dataset.an,all[c.dataset.an],true))n++;
+ if(n)await change('vault');close();render(true);toast(n?n+' document'+(n>1?'s':'')+' added to the vault':'Nothing new to add')}
+
 /* ---------------- passport: stats, stamps, badges ---------------- */
 function passport(){const done=TRIPS.filter(t=>t.status!=='upcoming'&&!t.sample);const P={trips:done.length,days:0,nights:0,km:0,flights:0,ferries:0,hotels:0,photos:0,spent:0,places:{},states:new Set(),earliest:null,busiest:null,beaches:0,sunsets:0,parks:0,snorkel:0,sea:0};
  for(const t of done){P.days+=t.days.length;P.nights+=Math.max(0,t.days.length-1);P.km+=t.km;P.flights+=t.flights;P.ferries+=t.ferries;P.hotels+=t.hotels;P.photos+=t.local.photos;P.spent+=t.paid+t.local.spent;
@@ -277,7 +319,7 @@ function vFamily(){let h=head('People and papers','Family');
  if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">Names come from the Andaman trip. Tap a person to add dates of birth and the due date.</p>`;
  const alerts=docAlerts();if(alerts.length)h+=`<div class="mcard malert">${alerts.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`;
  const ids=Object.keys(F.vault.docs).filter(k=>!F.vault.docs[k].del).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
- h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',has?'':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<button class="mbtn" data-a="vadd">+ Add a document</button></div>`;
+ h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',d.from?'from '+d.from:'',has?'':d.local?'only on the other phone (too big to share)':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<div class="mrow" style="margin-top:8px"><button class="mbtn" data-a="vadd">+ Add a document</button><button class="mbtn ghost" data-a="anvault">From Andaman trip</button></div></div>`;
  h+=`<p class="mnote">Everything here is encrypted with your passphrase and shared only with your partner’s phone.</p>`;
  $('mpane').innerHTML=h}
 function docAlerts(){const out=[],t=todayIso(),next=TRIPS.filter(x=>x.status==='upcoming'&&!x.sample).sort((a,b)=>a.start<b.start?-1:1)[0];
@@ -418,6 +460,8 @@ document.addEventListener('click',async e=>{try{
  else if(a==='hidesample'){F.hidden.ids=[...new Set(F.hidden.ids.concat([b.dataset.id]))];await change('hidden');render(true);toast('Hidden. It comes back if you reinstall.')}
  else if(a==='sync'){toast('Syncing…');await flush();await pull();await refreshTrips();toast(SY.live?'Up to date':'Could not reach the server. Saved on this phone.');close()}
  else if(a==='reload')reloadLatest();
+ else if(a==='anvault')anSheet();
+ else if(a==='anadd')anAdd();
  else if(a==='lock'){if(!arm(b,'lock','Tap again to lock'))return;await dset('mytrips','kv','key',undefined);await dset('an-trip','kv','key',undefined);location.reload()}
  }catch(err){try{console.warn(err)}catch(x){}toast('Something went wrong. Please try again.')}});
 document.addEventListener('input',e=>{if(e.target.id==='mq'){TQ=e.target.value.trim().slice(0,60);drawCards();return}if(e.target.dataset&&e.target.dataset.a11y){window.MTP.set(e.target.dataset.a11y,e.target.checked?'1':'0');render(true);return}if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
@@ -437,7 +481,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
 async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
- await buildTrips();render();pull();flush();
+ await buildTrips();render();pull().finally(()=>anImport());flush();
  // first time on a live or just-finished trip day: offer the trip directly
  try{if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
@@ -446,6 +490,6 @@ async function boot(){let k=await dget('mytrips','kv','key');
  if(typeof k==='string'){try{await setKey(unb64(k));await openBytes(unb64(window.PAYLOAD.ct));await start();return}catch(e){await dset('mytrips','kv','key',undefined)}}
  showLock()}
 (function(){const pill=$('moff');const up=()=>{pill.hidden=navigator.onLine!==false;syncDot()};window.addEventListener('online',up);window.addEventListener('offline',up);up()})();
-window.__home={get trips(){return TRIPS},get F(){return F},get OB(){return OB},get SY(){return SY},get famId(){return FAMID},pull,flush,refreshTrips,passport,render};
+window.__home={anImport,anDocs,docKind,get trips(){return TRIPS},get F(){return F},get OB(){return OB},get SY(){return SY},get famId(){return FAMID},pull,flush,refreshTrips,passport,render};
 boot();
 })();
