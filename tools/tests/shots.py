@@ -28,7 +28,7 @@ async def main():
             await pg.set_viewport_size({'width': 402, 'height': 874})
             await setkey(pg, E.url); await seed_photos(pg)
             await pg.evaluate("([u,t])=>{localStorage.setItem('mt_ui',u);localStorage.setItem('mt_th_'+u,t);localStorage.setItem('mt_nohint','1')}", [ui, th])
-            await pg.goto(E.url); await pg.wait_for_selector('.mtrip', timeout=15000); await pg.wait_for_timeout(700)
+            await pg.goto(E.url); await pg.wait_for_selector('#mcards a', timeout=15000); await pg.wait_for_timeout(700)
             await pg.screenshot(path=f'{SHOTS}/look_{ui}_{th}.png')
             if (ui, th) in (('glide', 'mono'), ('glass', 'ember')):
                 await pg.evaluate("document.getElementById('mpane').scrollTop=9999"); await pg.wait_for_timeout(200)

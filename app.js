@@ -245,7 +245,9 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
  else h=`<b>Synced</b><span>Shared with your partner</span>`;
  el.innerHTML=h+`<span class="sbtns${/<button/.test(h)?'':' push'}"><button class="gear" data-a="search" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button class="sos" data-a="sos" aria-label="Emergency card">SOS</button>${cfg()?'<button class="gear" data-a="settings" aria-label="Settings">⚙</button>':''}</span>`}
 const stat=()=>`<div class="stat" id="stat"></div>`;
-const back=()=>`<a class="mtback" href="index.html" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`;
+function goHome(){try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
+window.goHome=goHome;
+const back=()=>`<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`;
 
 /* ================= views ================= */
 function drawNav(){$('nav').innerHTML=tabsNow().map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
@@ -346,7 +348,9 @@ function softRender(){if(softRender.r)return;softRender.r=requestAnimationFrame(
 document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='pane'&&ST){ST.ui.sc[scKey()]=e.target.scrollTop;save()}},true);
 
 /* ================= sheets, documents, photos ================= */
-function openLayer(html){$('layer').innerHTML=`<div class="ov" id="ovl"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
+function openLayer(html){const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(html);
+ if(m){const t=m[1];html=html.slice(m[0].length);$('layer').innerHTML=`<div class="ov" id="ovl"><div class="sheet sh2" role="dialog" aria-modal="true" aria-label="${t.replace(/<[^>]*>/g,'').replace(/"/g,'&quot;')}"><div class="shh" id="shh"><i class="shg" aria-hidden="true"></i><h2>${t}</h2><button class="shdone" data-a="close">Done</button></div><div class="shb">${html}</div></div></div>`;return}
+ $('layer').innerHTML=`<div class="ov" id="ovl"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 function closeLayer(){$('layer').innerHTML='';if(ST&&ST.cf.length)showConflict()}
 function itemSheet(id){
  const isNew=!id;const d=dayOf(sel);const it=id?itemsFor(sel).find(x=>x.id===id):null;if(id&&!it){toast('That activity was removed');return}
@@ -738,7 +742,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='My Trips · build 14 Dec 2026 B';
+const BUILD='My Trips · build 15 Dec 2026 C';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
@@ -1158,7 +1162,12 @@ function start(){
 document.addEventListener('touchstart',e=>{const p=P();ok=!!p&&p.contains(e.target)&&!e.target.closest('.chips,input,textarea,.viewer,.ov')&&e.touches.length===1;if(!ok)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();pull=p.scrollTop<=0},{passive:true});
 document.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Date.now()-t0>700)return;
 if(pull&&dy>90&&Math.abs(dx)<50&&TC){toast('Syncing…');try{flush();poll(true)}catch(_){}return}
-if(Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
+if(x0<28&&dx>80&&Math.abs(dy)<70){goHome();return}
+if(x0>=28&&Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-home]');if(a){e.preventDefault();goHome()}},true);
+(function(){let y0=0,on=false,sh=null;document.addEventListener('touchstart',e=>{const hd=e.target.closest&&e.target.closest('#shh');if(!hd||e.touches.length!==1)return;sh=hd.closest('.sheet');on=true;y0=e.touches[0].clientY},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!on||!sh)return;const dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transform=dy?`translateY(${dy}px)`:''},{passive:true});
+ document.addEventListener('touchend',e=>{if(!on||!sh)return;on=false;const dy=e.changedTouches[0].clientY-y0;if(dy>110)closeLayer();else sh.style.transform='';sh=null},{passive:true})})();
 (function(){let L=null;function mk(){if(L)return;L=document.createElement('label');L.className='hapt';L.innerHTML='<input type="checkbox" switch tabindex="-1" aria-hidden="true">';document.body.appendChild(L)}
 window.haptic=function(){try{mk();L.click()}catch(e){}try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}};
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,.chip,nav button')&&!e.target.closest('input'))window.haptic()},{passive:true})})();

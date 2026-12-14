@@ -12,7 +12,7 @@ const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const CACHE='mt-v3';
-const BUILD='My Trips · build 14 Dec 2026 B';
+const BUILD='My Trips · build 15 Dec 2026 C';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -194,7 +194,8 @@ const NAV=[['trips','Trips','<path d="M4 9h16v10a2 2 0 01-2 2H6a2 2 0 01-2-2z"/>
 function drawNav(){$('mnav').innerHTML=NAV.map(([k,l,ic])=>`<button data-tab="${k}" aria-selected="${TAB===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('')}
 function toast(m){const t=$('mtoast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2800)}
 function syncDot(){const e=$('msync');if(!e)return;const n=OB.length;e.className='msync '+(SY.denied?'bad':!navigator.onLine||!SY.live?'off':n?'wait':'ok');e.title=SY.denied?'Sharing is blocked':!navigator.onLine?'Offline, saved on this phone':n?n+' change'+(n>1?'s':'')+' waiting':'Shared with your partner'}
-function sheet(h,cls){$('mlayer').innerHTML=`<div class="mov" id="mov"><div class="msheet ${cls||''}" role="dialog" aria-modal="true">${h}</div></div>`}
+function sheet(h,cls){let t='';const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(h);if(m){t=m[1];h=h.slice(m[0].length)}
+ $('mlayer').innerHTML=`<div class="mov" id="mov"><div class="msheet ${cls||''}" role="dialog" aria-modal="true"${t?' aria-label="'+t.replace(/<[^>]*>/g,'').replace(/"/g,'&quot;')+'"':''}><div class="mshh" id="mshh"><i class="mgrab" aria-hidden="true"></i><h2>${t}</h2><button class="mdone" data-a="close">Done</button></div><div class="msb">${h}</div></div></div>`}
 function close(){$('mlayer').innerHTML=''}
 function render(keep){const p=$('mpane');const top=p.scrollTop;drawNav();try{({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()}catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
 let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimationFrame(softT);softT=requestAnimationFrame(()=>render(true))}
@@ -205,26 +206,53 @@ function openUrl(t,d){return 'trip.html?t='+encodeURIComponent(t.id)+(Number.isI
 function onThisDay(){const n=new Date(),md=String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),y=n.getFullYear();const out=[];
  TRIPS.forEach(t=>{if(t.sample)return;t.days.forEach(d=>{if(d.date.slice(5)===md&&+d.date.slice(0,4)<y)out.push({t,d,yrs:y-(+d.date.slice(0,4))})})});return out}
 let TQ='',TF='all';
-function tripCard(t){const tday=todayIso(),e=isoP(t.end),s=isoP(t.start);let pill='',go='Open trip';
- if(t.status==='live'){const di=t.days.findIndex(d=>d.date===tday);pill=`<span class="mpill live">● Live · day ${di+1} of ${t.days.length}</span>`;go='Open today’s plan'}
- else if(t.status==='upcoming'){const dd=Math.round(dnum(t.start)-dnum(tday));pill=`<span class="mpill soon">In ${dd} day${dd===1?'':'s'}</span>`;go='Get ready'}
- else{pill=`<span class="mpill done">Completed</span>`;go='Open memories'}
- const pk=t.status==='upcoming'?`<span>Packing ${packPct(t)}%</span>`:'';
- return `<a class="mtrip" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop">${pill}${t.sample?'<span class="mpill">Sample</span>':''}</div>${t.status==='done'?`<span class="mstamp" aria-hidden="true">Completed<br><small>${MON[e.mo]} ${e.y}</small></span>`:''}
-  <div class="mbot"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta"><span>${t.days.length} days</span><span>${t.local.photos} photos</span><span>${Object.keys(t.places).length} places</span>${pk}</div><div class="mgo"><span>${go}</span><i aria-hidden="true">→</i></div></div></a>`}
+function stInfo(t){const tday=todayIso();
+ if(t.status==='live'){const di=t.days.findIndex(d=>d.date===tday);return {cls:'live',pill:`● Live · day ${di+1} of ${t.days.length}`,short:'Live now',go:'Open today’s plan'}}
+ if(t.status==='upcoming'){const dd=Math.round(dnum(t.start)-dnum(tday));return {cls:'soon',pill:`In ${dd} day${dd===1?'':'s'}`,short:`In ${dd} day${dd===1?'':'s'}`,go:'Get ready'}}
+ return {cls:'done',pill:'Completed',short:'Completed',go:'Open memories'}}
+function metaBits(t){const b=[`${t.days.length} days`,`${t.local.photos} photo${t.local.photos===1?'':'s'}`,`${Object.keys(t.places).length} places`];if(t.status==='upcoming')b.push(`Packing ${packPct(t)}%`);return b}
+function stampFor(t){if(t.status!=='done')return'';const e=isoP(t.end);return `<span class="mstamp" aria-hidden="true">Completed<br><small>${MON[e.mo]} ${e.y}</small></span>`}
+/* Glide: big photo cards in a sideways carousel */
+function tripCard(t){const S=stInfo(t);
+ return `<a class="mtrip" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop"><span class="mpill ${S.cls}">${S.pill}</span>${t.sample?'<span class="mpill">Sample</span>':''}</div>${stampFor(t)}
+  <div class="mbot"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div><div class="mgo"><span>${S.go}</span><i aria-hidden="true">→</i></div></div></a>`}
+/* Journal: editorial entries, photo above, serif title below */
+function cardEntry(t){const S=stInfo(t);
+ return `<a class="mentry" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="meimg">${photos(t)}${stampFor(t)}${t.status!=='done'?`<span class="mpill ${S.cls}">${S.pill}</span>`:''}</div>
+  <div class="metx"><small>${esc(fmtRange(t.start,t.end))}${t.sample?' · Sample':''}</small><h2>${esc(t.title)}</h2><p>${metaBits(t).join(' · ')}</p><span class="melink">${S.go} <i aria-hidden="true">→</i></span></div></a>`}
+/* Night Glass: bento tiles, the first one wide */
+function cardTile(t,hero){const S=stInfo(t);
+ return `<a class="mtile2${hero?' hero':''}" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop"><span class="mdot ${S.cls}">${S.short}</span>${t.sample?'<span class="mdot">Sample</span>':''}</div>
+  <div class="mtb"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2>${hero?`<div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div><span class="mgo2">${S.go} <i aria-hidden="true">→</i></span>`:''}</div></a>`}
+/* Pastel: a featured card, then compact rows */
+function cardFeat(t){const S=stInfo(t);
+ return `<a class="mfeat" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="mfi">${photos(t)}<span class="mpill ${S.cls}">${S.pill}</span>${t.sample?'<span class="mpill r">Sample</span>':''}</div>
+  <div class="mft"><div><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div></div><i class="marr" aria-hidden="true">→</i></div></a>`}
+function cardRow(t){const S=stInfo(t);
+ return `<a class="mrowc" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="mthumb">${photos(t)}</div><div class="mrt"><small class="${S.cls}">${S.short}${t.sample?' · Sample':''}</small><b>${esc(t.title)}</b><span>${esc(fmtRange(t.start,t.end))} · ${t.days.length} days</span></div><i class="marr" aria-hidden="true">→</i></a>`}
 function tripMatches(t){if(TF==='live'&&t.status!=='live')return false;if(TF==='soon'&&t.status!=='upcoming')return false;if(TF==='done'&&t.status!=='done')return false;
  if(!TQ)return true;const q=TQ.toLowerCase();return (t.title+' '+t.short+' '+t.route+' '+Object.values(t.places).map(p=>p.n+' '+(p.st||'')).join(' ')+' '+t.days.map(d=>d.title).join(' ')).toLowerCase().includes(q)}
 function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
  const list=TRIPS.filter(t=>(!t.sample||!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
- el.className='mcar'+(list.length===1?' one':'');el.innerHTML=list.length?list.map(tripCard).join(''):`<div class="mcard mempty" style="flex:1">${TQ?'No trip matches “'+esc(TQ)+'”.':'Nothing here yet.'}</div>`}
+ const ui=(window.MTP&&window.MTP.cur().ui)||'journal';
+ if(!list.length){el.className='mcards';el.innerHTML=`<div class="mcard mempty">${TQ?'No trip matches “'+esc(TQ)+'”.':'Nothing here yet.'}</div>`;return}
+ if(ui==='journal'){el.className='mfeed';el.innerHTML=list.map(cardEntry).join('')}
+ else if(ui==='glass'){el.className='mbento';el.innerHTML=list.map((t,i)=>cardTile(t,i===0)).join('')}
+ else if(ui==='pastel'){el.className='mpastel';el.innerHTML=cardFeat(list[0])+(list.length>1?`<div class="msec"><h2>More trips</h2><span>${list.length-1}</span></div><div class="mrows">${list.slice(1).map(cardRow).join('')}</div>`:'')}
+ else{el.className='mcar'+(list.length===1?' one':'');el.innerHTML=list.map(tripCard).join('')}}
 function firstName(){const a=F.fam.people.find(p=>p&&p.role==='adult'&&p.name);return a?a.name.split(' ')[0]:''}
-function vTrips(){const P=passport(),nm=firstName(),hr=new Date().getHours();
- let h=head(esc(nm?(hr<12?'Good morning, ':hr<17?'Good afternoon, ':'Good evening, ')+nm:'Welcome back'),'My Trips',avatars());
+function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHours(),ui=(window.MTP&&window.MTP.cur().ui)||'journal';
+ const greet=nm?(hr<12?'Good morning, ':hr<17?'Good afternoon, ':'Good evening, ')+nm:'Welcome back';
+ const dl=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ let h=ui==='journal'?head(esc(dl),'My Trips',avatars())+`<p class="mdek">${esc(greet)}. Every trip we have taken and the ones to come.</p>`
+  :ui==='pastel'?head(esc(greet)+' 👋','Where to next?',avatars())
+  :ui==='glass'?head(esc(greet),'My Trips',avatars())
+  :head(esc(greet),'My Trips',avatars());
  if(installNeeded())h+=`<div class="mcard"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
  h+=`<label class="msearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="mq" type="search" placeholder="Search trips, places, days" value="${esc(TQ)}" autocomplete="off" aria-label="Search trips"></label>`;
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
  h+=`<div id="mcards" class="mcar"></div>`;
- h+=`<div class="mquick">${[[P.trips,'trips'],[P.days,'days away'],[P.photos,'photos'],[P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
+ h+=`<div class="msec mqh"><h2>${ui==='journal'?'The ledger':'At a glance'}</h2></div><div class="mquick">${[['🧳',P.trips,'trips'],['🗓️',P.days,'days away'],['📷',P.photos,'photos'],['🧭',P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km travelled']].map(([e,v,l])=>`<div><em aria-hidden="true">${e}</em><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
  h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi" aria-hidden="true">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, gives it a brand-new look and adds it here, on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
  h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h;drawCards()}
@@ -326,8 +354,13 @@ function ipick(){const pk=document.createElement('input');pk.type='file';pk.acce
    F.trips.list=F.trips.list.filter(x=>x&&x.id!==s.id);F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+s.id,await seal(def));await change('trips');close();await refreshTrips();toast('Trip added: '+s.title)}
   catch(e){err('Could not read that file.')}};pk.click()}
 const SW_COL={paper:['#F5F0E6','#C64F33'],sepia:['#F1E6D2','#9C4A1F'],ink:['#14171D','#F07A5C'],mono:['#FFFFFF','#121212'],ocean:['#EDF3F5','#0E6E87'],coral:['#F6EFEA','#D44E2A'],midnight:['#1A1B1F','#FFFFFF'],ember:['#121214','#F26A2E'],aurora:['#0D1514','#2FD3B7'],violet:['#120F1A','#9B7BFF'],sky:['#E6F0F3','#2F7F95'],mint:['#E7F2EB','#2A7F5E'],blush:['#F7EAEC','#B84865'],dusk:['#17202A','#7FC4D6']};
+const LOOKPV={
+ journal:`<svg viewBox="0 0 120 92"><rect width="120" height="92" fill="#F5F0E6"/><rect x="8" y="7" width="40" height="3" fill="#8a8170"/><rect x="8" y="13" width="58" height="8" rx="1" fill="#1C2230"/><rect x="8" y="26" width="104" height="1" fill="#1C2230"/><rect x="8" y="31" width="104" height="44" rx="5" fill="#FFFDF8" stroke="#E6DDCC"/><rect x="8" y="31" width="104" height="24" rx="5" fill="#7B6CA8"/><rect x="83" y="34" width="24" height="9" rx="2" fill="#C64F33" transform="rotate(-8 95 38)"/><rect x="13" y="59" width="22" height="2.5" fill="#C64F33"/><rect x="13" y="64" width="62" height="5" rx="1" fill="#1C2230"/><rect x="0" y="80" width="120" height="12" fill="#FFFDF8"/><rect x="0" y="80" width="120" height=".8" fill="#E6DDCC"/><rect x="18" y="80" width="12" height="2" fill="#C64F33"/><circle cx="24" cy="86" r="2.4" fill="#1C2230"/><circle cx="48" cy="86" r="2.4" fill="#9a9387"/><circle cx="72" cy="86" r="2.4" fill="#9a9387"/><circle cx="96" cy="86" r="2.4" fill="#9a9387"/></svg>`,
+ glide:`<svg viewBox="0 0 120 92"><defs><linearGradient id="pg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6f8fa8"/><stop offset="1" stop-color="#c9a27c"/></linearGradient></defs><rect width="120" height="92" fill="#EFEFEF"/><rect x="8" y="8" width="44" height="7" rx="2" fill="#121212"/><rect x="8" y="20" width="70" height="7" rx="3.5" fill="#fff"/><rect x="8" y="32" width="78" height="46" rx="9" fill="url(#pg1)"/><rect x="90" y="32" width="30" height="46" rx="9" fill="#a88d74"/><rect x="14" y="66" width="66" height="8" rx="4" fill="rgba(255,255,255,.45)"/><circle cx="76" cy="70" r="3" fill="#fff"/><rect x="0" y="80" width="120" height="12" rx="6" fill="#141414"/><circle cx="26" cy="86" r="4.5" fill="#fff"/><circle cx="50" cy="86" r="2" fill="#8F8F94"/><circle cx="72" cy="86" r="2" fill="#8F8F94"/><circle cx="94" cy="86" r="2" fill="#8F8F94"/></svg>`,
+ glass:`<svg viewBox="0 0 120 92"><defs><radialGradient id="pg2" cx=".85" cy="0" r=".8"><stop offset="0" stop-color="#F26A2E" stop-opacity=".55"/><stop offset="1" stop-color="#F26A2E" stop-opacity="0"/></radialGradient></defs><rect width="120" height="92" fill="#121214"/><rect width="120" height="92" fill="url(#pg2)"/><rect x="8" y="8" width="44" height="7" rx="2" fill="#F5F5F7"/><rect x="8" y="20" width="104" height="30" rx="7" fill="#3a2b35" stroke="rgba(255,255,255,.18)"/><rect x="13" y="41" width="22" height="5" rx="2.5" fill="#F26A2E"/><rect x="8" y="54" width="50" height="22" rx="6" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.15)"/><rect x="62" y="54" width="50" height="22" rx="6" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.15)"/><circle cx="16" cy="61" r="3.5" fill="#F26A2E" opacity=".7"/><circle cx="70" cy="61" r="3.5" fill="#F26A2E" opacity=".7"/><rect x="0" y="80" width="120" height="12" fill="#1b1b1f"/><circle cx="24" cy="85" r="2.6" fill="#F26A2E"/><circle cx="24" cy="90" r="1" fill="#F26A2E"/><circle cx="48" cy="86" r="2.4" fill="#777"/><circle cx="72" cy="86" r="2.4" fill="#777"/><circle cx="96" cy="86" r="2.4" fill="#777"/></svg>`,
+ pastel:`<svg viewBox="0 0 120 92"><rect width="120" height="92" fill="#E6F0F3"/><rect x="8" y="8" width="54" height="7" rx="2" fill="#1B2B33"/><rect x="8" y="20" width="104" height="34" rx="8" fill="#fff"/><rect x="11" y="23" width="98" height="20" rx="6" fill="#9cc3cf"/><rect x="14" y="47" width="40" height="4" rx="2" fill="#1B2B33"/><circle cx="101" cy="45" r="6" fill="#2F7F95"/><rect x="8" y="58" width="104" height="17" rx="7" fill="#fff"/><rect x="11" y="61" width="11" height="11" rx="3" fill="#c7dde4"/><rect x="26" y="63" width="40" height="3.5" rx="1.7" fill="#1B2B33"/><rect x="26" y="68" width="26" height="2.5" rx="1.2" fill="#8FA3AB"/><rect x="0" y="80" width="120" height="12" rx="6" fill="#fff"/><rect x="10" y="82" width="30" height="8" rx="4" fill="#d5e7ec"/><circle cx="64" cy="86" r="2.4" fill="#8FA3AB"/><circle cx="84" cy="86" r="2.4" fill="#8FA3AB"/><circle cx="104" cy="86" r="2.4" fill="#8FA3AB"/></svg>`};
 function lookHtml(){const P=window.MTP;if(!P)return'';const c=P.cur(),U=P.UI[c.ui];
- return `<div class="mset"><small class="meye">Look</small><div class="mlooks">${Object.keys(P.UI).map(k=>`<button class="mlook" data-ui="${k}" aria-pressed="${k===c.ui}"><span class="mprev ${k}"><i></i><i></i><em></em></span><b>${esc(P.UI[k].name)}</b><small>${esc(P.UI[k].note)}</small></button>`).join('')}</div>
+ return `<div class="mset"><small class="meye">Look</small><div class="mlooks">${Object.keys(P.UI).map(k=>`<button class="mlook" data-ui="${k}" aria-pressed="${k===c.ui}"><span class="mprev ${k}" aria-hidden="true">${LOOKPV[k]||''}</span><b>${esc(P.UI[k].name)}</b><small>${esc(P.UI[k].note)}</small></button>`).join('')}</div>
  <small class="meye">${esc(U.name)} themes</small><div class="mthemes"><button data-th="auto" aria-pressed="${c.th==='auto'}"><i style="background:linear-gradient(135deg,${SW_COL[U.light][0]} 50%,${SW_COL[U.dark][0]} 50%)"></i>Match phone</button>${Object.keys(U.themes).map(k=>`<button data-th="${k}" aria-pressed="${c.th===k}"><i style="background:linear-gradient(135deg,${SW_COL[k][0]} 55%,${SW_COL[k][1]} 55%)"></i>${esc(U.themes[k])}</button>`).join('')}</div>
  <small class="meye">Inside each trip</small><div class="mseg" role="group" aria-label="Inside each trip"><button data-uitrip="0" aria-pressed="${P.get('mt_uitrip','0')!=='1'}">Trip’s own design</button><button data-uitrip="1" aria-pressed="${P.get('mt_uitrip','0')==='1'}">My look</button></div></div>`}
 function a11yHtml(){const P=window.MTP;if(!P)return'';const fs=P.get('an_fs','m');
@@ -342,9 +375,9 @@ function settingsSheet(){const c=cfg();sheet(`<h2>Settings</h2>
  <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Reload latest version</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
  <p class="mnote">${esc(BUILD)}</p>
- <div class="mrow"><button class="mbtn plain" data-a="lock">Lock (forget passphrase)</button><button class="mbtn" data-a="close">Done</button></div>`);
+ <div class="mrow"><button class="mbtn plain" data-a="lock">Lock (forget passphrase)</button></div>`);
  storeInfo()}
-function refreshSheetLook(){const s=document.querySelector('.msheet');if(!s)return;const t=s.scrollTop;settingsSheet();const n=document.querySelector('.msheet');if(n)n.scrollTop=t}
+function refreshSheetLook(){const s=document.querySelector('.msheet .msb');if(!s)return;const t=s.scrollTop;settingsSheet();const n=document.querySelector('.msheet .msb');if(n)n.scrollTop=t}
 async function storeInfo(){try{const e=$('mstore');if(!e)return;let t='';if(navigator.storage&&navigator.storage.estimate){const s=await navigator.storage.estimate();t=Math.round((s.usage||0)/1048576)+' MB used'+(s.quota?' of about '+Math.round(s.quota/1048576/1024*10)/10+' GB available':'')}
  let pers='';try{if(navigator.storage&&navigator.storage.persisted)pers=(await navigator.storage.persisted())?' · protected from automatic clean-up':''}catch(x){}
  e.textContent=(t||'Not available on this browser')+pers}catch(x){}}
@@ -390,6 +423,9 @@ document.addEventListener('click',async e=>{try{
 document.addEventListener('input',e=>{if(e.target.id==='mq'){TQ=e.target.value.trim().slice(0,60);drawCards();return}if(e.target.dataset&&e.target.dataset.a11y){window.MTP.set(e.target.dataset.a11y,e.target.checked?'1':'0');render(true);return}if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
  if(e.target.id==='pr'){const l=$('pdl');if(l)l.firstChild.textContent=e.target.value==='expecting'?'Due date':'Date of birth'}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11y){const v=e.target.checked?'1':'0';if(window.MTP.get(e.target.dataset.a11y,'0')!==v){window.MTP.set(e.target.dataset.a11y,v);render(true)}return}if(e.target.id==='cxc'){lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}});
+(function(){let y0=0,on=false,sh=null;document.addEventListener('touchstart',e=>{const hd=e.target.closest&&e.target.closest('#mshh');if(!hd||e.touches.length!==1)return;sh=hd.closest('.msheet');on=true;y0=e.touches[0].clientY},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!on||!sh)return;const dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transform=dy?`translateY(${dy}px)`:''},{passive:true});
+ document.addEventListener('touchend',e=>{if(!on||!sh)return;on=false;const dy=e.changedTouches[0].clientY-y0;if(dy>110){close()}else sh.style.transform='';sh=null},{passive:true})})();
 (function(){let y0=0,ok=false;document.addEventListener('touchstart',e=>{const p=$('mpane');ok=!!p&&p.contains(e.target)&&p.scrollTop<=0&&e.touches.length===1&&!$('mlayer').childElementCount;if(ok)y0=e.touches[0].clientY},{passive:true});
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 

@@ -445,3 +445,18 @@ html.ro .ls input:disabled+span{opacity:.85}
 .kitl h2{font-size:16px}
 #exf #excur,#exf #expb{min-width:0}
 .tbin h1,.tbin h2{font-family:Georgia,'Times New Roman',serif}
+
+/* sheets: title and Done pinned at the top, drag the title down to close */
+.sheet.sh2{display:flex;flex-direction:column;overflow:hidden;padding:0;gap:0;transition:transform .15s ease-out}
+.shh{position:relative;flex:none;display:flex;align-items:center;gap:12px;padding:18px 14px 12px 18px;border-bottom:1px solid var(--line);touch-action:none}
+.shh h2{flex:1;min-width:0;line-height:1.2}
+.shg{position:absolute;left:50%;top:6px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line)}
+.shdone{flex:none;min-height:40px;padding:8px 18px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.shb{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 16px calc(18px + var(--sab));display:grid;gap:12px;align-content:start}
+/* wider screens: use the space instead of a narrow phone column */
+@media (min-width:700px){
+ #app{max-width:none}
+ #pane{padding-left:max(28px,calc((100% - 980px)/2));padding-right:max(28px,calc((100% - 980px)/2))}
+ nav{padding-left:max(10px,calc((100% - 720px)/2));padding-right:max(10px,calc((100% - 720px)/2))}
+ .ov{align-items:center}.sheet{border-radius:26px;max-width:680px}
+}
