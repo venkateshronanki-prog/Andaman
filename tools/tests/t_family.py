@@ -97,6 +97,31 @@ async def main():
         chk('partner phone gets the kit list', 'Goa beach bag' in await B.evaluate("document.querySelector('.mkit').innerText"))
         await B.click('[data-tab=trips]'); await B.wait_for_timeout(200)
         chk('partner phone gets the imported trip', 'Goa test trip' in await B.evaluate("document.getElementById('mpane').innerText"))
+        # ---------- a third phone joins later: it must not overwrite the family with starter data ----------
+        Cp = await E.phone(clock=ist(2027, 2, 13, 11, 0))
+        await shell(Cp, E.url); await Cp.wait_for_timeout(3000); await Cp.evaluate("__home.pull()"); await Cp.wait_for_timeout(2500)
+        await Cp.click('[data-tab=family]'); await Cp.wait_for_timeout(300)
+        chk('a phone that joins later gets the real family', 'Priya' in await Cp.evaluate("document.querySelector('.mpeople').innerText"))
+        await A.evaluate("__home.pull()"); await A.wait_for_timeout(2500)
+        chk('the first phone keeps its family after the new phone joins', any(p['name'] == 'Priya' for p in await A.evaluate("__home.F.fam.people")))
+        chk('the kit is not replaced by starter lists', any(t['name'] == 'Goa beach bag' for t in await A.evaluate("__home.F.kit.templates")))
+        await Cp.ctx.close()
+        # ---------- both phones add a document at the same time: both must survive ----------
+        E.fs.down = True
+        for P, nm, col in ((A, 'Passport A', 'red'), (B, 'Passport B', 'blue')):
+            await P.click('[data-tab=family]'); await P.wait_for_timeout(200)
+            await P.evaluate("document.querySelector('[data-a=vadd]').click()"); await P.wait_for_timeout(200); await P.fill('#vn', nm)
+            async with P.expect_file_chooser() as fc:
+                await P.evaluate("document.querySelector('[data-a=vpick]').click()")
+            f = await fc.value; await f.set_files(files=[{'name': 'p.png', 'mimeType': 'image/png', 'buffer': png(col)}]); await P.wait_for_timeout(1200)
+        E.fs.down = False
+        for _ in range(2):
+            for P in (A, B):
+                await P.evaluate("__home.flush()"); await P.wait_for_timeout(1500); await P.evaluate("__home.pull()"); await P.wait_for_timeout(1500)
+        for P, who in ((A, 'A'), (B, 'B')):
+            await P.click('[data-tab=kit]'); await P.click('[data-tab=family]'); await P.wait_for_timeout(300)
+            v = await P.evaluate("document.querySelector('.mvault').innerText")
+            chk('documents added on both phones at once both survive (phone %s)' % who, 'Passport A' in v and 'Passport B' in v and 'Kiana Aadhaar' in v, v)
         # ---------- passport ----------
         await A.click('[data-tab=pass]'); await A.wait_for_timeout(300)
         P = await A.evaluate("__home.passport()")

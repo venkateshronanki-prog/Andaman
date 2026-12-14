@@ -69,7 +69,7 @@ async function loadLocal(){for(const k of FKEYS){try{const s=await dget('mytrips
  heal()}
 function heal(){if(!Array.isArray(F.fam.people))F.fam.people=[];F.fam.people=F.fam.people.filter(p=>p&&typeof p==='object'&&typeof p.name==='string');
  if(!Array.isArray(F.kit.templates))F.kit.templates=[];F.kit.templates=F.kit.templates.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.items));
- if(!F.vault.docs||typeof F.vault.docs!=='object')F.vault.docs={};if(!Array.isArray(F.trips.list))F.trips.list=[];if(!Array.isArray(F.hidden.ids))F.hidden.ids=[]}
+ if(!F.vault.docs||typeof F.vault.docs!=='object')F.vault.docs={};for(const k in F.vault.docs){const d=F.vault.docs[k];if(!d||typeof d!=='object')delete F.vault.docs[k]}if(!Array.isArray(F.trips.list))F.trips.list=[];if(!Array.isArray(F.hidden.ids))F.hidden.ids=[]}
 async function saveLocal(k){try{await dset('mytrips','kv','f_'+k,await seal(F[k]));if(k==='fam')await dset('mytrips','kv','fam',await seal(F.fam));if(k==='kit')await dset('mytrips','kv','kit',await seal(F.kit))}catch(e){}}
 async function change(k){F[k].at=Date.now();F[k].by=DEV;await saveLocal(k);OB=OB.filter(o=>o.p!=='meta/'+k);OB.push({p:'meta/'+k});await dset('mytrips','kv','f_ob',OB);flush()}
 async function queuePh(id,del){OB=OB.filter(o=>o.p!=='photos/'+id);OB.push({p:'photos/'+id,del:!!del});await dset('mytrips','kv','f_ob',OB);flush()}
@@ -79,19 +79,24 @@ async function flush(){if(flushing||!cfg()||!K||!OB.length||SY.denied)return;flu
   try{if(c==='meta'){const k=id;await api('PATCH',o.p,[],{fields:encF({ct:await seal(F[k]),at:F[k].at||Date.now(),by:DEV})})}
    else if(o.del){await api('DELETE',o.p)}
    else{const img=VPH[id];if(img&&img.length<=700000){await api('PATCH',o.p,[],{fields:encF({ct:await seal({img}),at:Date.now(),by:DEV})})}}
-   OB.shift();await dset('mytrips','kv','f_ob',OB);SY.live=true}
-  catch(e){if(e&&e.code==='denied'){SY.denied=true;break}if(e&&e.code==='invalid'){OB.shift();await dset('mytrips','kv','f_ob',OB);continue}SY.live=false;setTimeout(flush,15000);break}}}
+   {const i=OB.indexOf(o);if(i>=0)OB.splice(i,1)}await dset('mytrips','kv','f_ob',OB);SY.live=true}
+  catch(e){if(e&&e.code==='denied'){SY.denied=true;break}if(e&&e.code==='invalid'){const i=OB.indexOf(o);if(i>=0)OB.splice(i,1);await dset('mytrips','kv','f_ob',OB);continue}SY.live=false;setTimeout(flush,15000);break}}}
  finally{flushing=false;syncDot()}}
 async function pull(){if(SY.busy||!cfg()||!K||document.hidden)return;SY.busy=true;let ch=false;
- try{const r=await api('GET','meta',[['pageSize','50']]);const docs=(r.json&&r.json.documents)||[];
+ try{const r=await api('GET','meta',[['pageSize','50']]);const docs=(r.json&&r.json.documents)||[];const remote=new Set(docs.map(d=>d.name.split('/').pop()));
   for(const d of docs){const id=d.name.split('/').pop();if(!FKEYS.includes(id)||OB.some(o=>o.p==='meta/'+id))continue;const f=decF(d.fields);if(typeof f.ct!=='string')continue;
    if((f.at||0)<=(F[id].at||0)&&SY.ut[id]===d.updateTime)continue;
-   try{const o=await unseal(f.ct);if(o&&typeof o==='object'&&(o.at||f.at||0)>=(F[id].at||0)){F[id]=Object.assign({},F[id],o);heal();await saveLocal(id);ch=true}SY.ut[id]=d.updateTime}catch(e){}}
+   try{const o=await unseal(f.ct);
+    if(id==='vault'&&o&&o.docs&&typeof o.docs==='object'){const m=Object.assign({},F.vault.docs);let mine=false;for(const k in o.docs){const r=o.docs[k],l=m[k];if(!r||typeof r!=='object')continue;if(!l||(r.at||0)>(l.at||0))m[k]=r}for(const k in m){const l=m[k],r=o.docs[k];if(!r||(l&&(l.at||0)>(r.at||0)))mine=true}
+     F.vault.docs=m;F.vault.at=Math.max(F.vault.at||0,o.at||0);heal();await saveLocal('vault');ch=true;if(mine)await change('vault')}
+    else if(o&&typeof o==='object'&&(o.at||f.at||0)>=(F[id].at||0)){F[id]=Object.assign({},F[id],o);heal();await saveLocal(id);ch=true}SY.ut[id]=d.updateTime}catch(e){}}
   const p=await api('GET','photos',[['pageSize','300'],['mask.fieldPaths','at']]);const pd=(p.json&&p.json.documents)||[];const seen={};
   for(const d of pd){const id=d.name.split('/').pop();if(!id.startsWith('vault-'))continue;seen[id]=1;if(SY.put[id]===d.updateTime||OB.some(o=>o.p==='photos/'+id))continue;
    try{const g=await api('GET','photos/'+id);if(g.status===200){const o=await unseal(decF(g.json.fields).ct);if(o&&typeof o.img==='string'){VPH[id]=o.img;await dset('mytrips','ph',id,o.img);SY.put[id]=d.updateTime;ch=true}}}catch(e){if(e&&e.code==='denied')throw e}}
-  for(const id of Object.keys(SY.put)){if(!seen[id]&&!OB.some(o=>o.p==='photos/'+id)){delete SY.put[id];if(!F.vault.docs[id]||F.vault.docs[id].local!==DEV){delete VPH[id];await dset('mytrips','ph',id,undefined);ch=true}}}
+  for(const id of Object.keys(SY.put)){if(!seen[id]&&!OB.some(o=>o.p==='photos/'+id)){delete SY.put[id];if(!F.vault.docs[id]||F.vault.docs[id].del||F.vault.docs[id].local!==DEV){delete VPH[id];await dset('mytrips','ph',id,undefined);ch=true}}}
   await dset('mytrips','kv','f_put',SY.put);
+  // starter family and Kit are only shared once we know the family space has none (so they never overwrite real data)
+  for(const k of ['fam','kit'])if(!F[k].at&&!remote.has(k)&&(k==='fam'?F.fam.people.length:F.kit.templates.length)&&!OB.some(o=>o.p==='meta/'+k)){await change(k)}
   SY.live=true;SY.denied=false;SY.last=Date.now()}
  catch(e){SY.live=false;if(e&&e.code==='denied')SY.denied=true}
  finally{SY.busy=false;syncDot();if(ch)soft()}}
@@ -128,12 +133,12 @@ function kindOf(x){const s=String(x||'').toLowerCase();
  if(/ferry|makruzz|nautika|jetty|boat|cruise/.test(s))return'ferry';if(/flight|airport|departs|land at/.test(s))return'plane';
  if(/beach|sand|swim|cove|lagoon/.test(s))return'beach';if(/museum|fort|temple|palace|jail|ruins|lighthouse|show/.test(s))return'sight';return'pin'}
 function summarise(def,src){const M=def.meta||{},id=String(def.id||M.id||'').replace(/[^\w-]/g,'');if(!id)return null;
- const days=(def.days||[]).filter(d=>d&&isoP(d.date)).sort((a,b)=>a.date<b.date?-1:1);if(!days.length)return null;
+ const days=(Array.isArray(def.days)?def.days:[]).filter(d=>d&&isoP(d.date)&&Number.isInteger(d.n)&&Array.isArray(d.items)).sort((a,b)=>a.date<b.date?-1:1);if(!days.length)return null;
  const places={};const P=M.places||{};for(const k in P){const p=P[k];if(p&&isFinite(+p.la)&&isFinite(+p.lo))places[k]={n:String(p.n||k),la:+p.la,lo:+p.lo,st:String(p.st||''),sea:!!p.sea,country:String(p.country||'India')}}
  const legs=[];if(M.home&&places[M.home])legs.push(M.home);days.forEach(d=>(d.places||[]).forEach(k=>{if(places[k]&&legs[legs.length-1]!==k)legs.push(k)}));if(M.home&&places[M.home]&&legs[legs.length-1]!==M.home)legs.push(M.home);
- const book=Array.isArray(def.book)?def.book:[];
+ const book=(Array.isArray(def.book)?def.book:[]).filter(b=>b&&typeof b==='object');
  return {id,title:String(M.title||'Trip'),short:String(M.short||M.title||'Trip'),start:days[0].date,end:days[days.length-1].date,scene:M.heroScene||'pin',db:'tr-'+id,src,route:String(M.route||''),
-  places,legs,home:M.home||'',accent:(M.design&&M.design.accent)||'',days:days.map(d=>({n:d.n,date:d.date,title:String(d.title||''),its:(d.items||[]).map(i=>({id:i.id,t:i.t,x:String(i.x||'')}))})),
+  places,legs,home:M.home||'',accent:(M.design&&M.design.accent)||'',days:days.map(d=>({n:d.n,date:d.date,title:String(d.title||''),its:d.items.filter(i=>i&&typeof i==='object').map(i=>({id:String(i.id||''),t:String(i.t||''),x:String(i.x||'')}))})),
   flights:book.filter(b=>b.k==='Flight').length,ferries:book.filter(b=>b.k==='Ferry').length,hotels:new Set(book.filter(b=>b.k==='Stay').map(b=>String(b.t).split(',')[0])).size,paid:book.reduce((a,b)=>a+(+b.amt||0),0),def}}
 async function andamanSummary(){let P=null;try{P=JSON.parse(td.decode(await openBytes(unb64(window.PAYLOAD.ct))))}catch(e){}
  const book=P?P.book:[];return Object.assign({},AN,{src:'built-in',days:(P?P.days:[]).map(d=>({n:d.n,date:'2026-10-'+String(d.n).padStart(2,'0'),title:d.title,its:d.items.map(i=>({id:i.id,t:i.t,x:i.x}))})),
@@ -144,9 +149,9 @@ async function loadRepoTrips(){const out=[];let L=null;
  for(const e of(L||[])){if(!e||!e.id||!e.file)continue;const id=String(e.id).replace(/[^\w-]/g,'');let def=null;
   try{const r=await fetch(e.file);if(r.ok){def=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(def){def.id=def.id||id;await dset('mytrips','kv','tripdef:'+id,await seal(def))}}}catch(x){}
   if(!def){try{const s=await dget('mytrips','kv','tripdef:'+id);if(typeof s==='string')def=await unseal(s)}catch(x){}}
-  if(def){def.id=def.id||id;if(e.css&&def.meta){def.meta.design=Object.assign({},def.meta.design||{},{css:e.css})}const s=summarise(def,'repo');if(s){if(e.sample)s.sample=1;out.push(s)}}}
+  try{if(def){def.id=def.id||id;if(e.css&&def.meta){def.meta.design=Object.assign({},def.meta.design||{},{css:e.css})}const s=summarise(def,'repo');if(s){if(e.sample)s.sample=1;out.push(s)}}}catch(x){}}
  return out}
-async function loadImported(){const out=[];for(const def of F.trips.list){try{const s=summarise(def,'import');if(s){out.push(s);await dset('mytrips','kv','tripdef:'+s.id,await seal(def))}}catch(e){}}return out}
+async function loadImported(){const out=[];for(const def of F.trips.list){if(!def||typeof def!=='object')continue;try{const s=summarise(def,'import');if(s){out.push(s);await dset('mytrips','kv','tripdef:'+s.id,await seal(def))}}catch(e){}}return out}
 async function tripLocal(t){const o={photos:0,collage:[],spent:0,done:0,total:0,chk:{},state:null};
  try{if(!(await dexists(t.db)))return o;const keys=(await dkeys(t.db,'ph')).filter(k=>!k.startsWith('hi-')&&!k.startsWith('ud-'));o.photos=keys.length;
   const pick=keys.filter(k=>k.startsWith('cover-')).concat(keys.filter(k=>!k.startsWith('cover-'))).slice(0,4);for(const k of pick){const v=await dget(t.db,'ph',k);if(typeof v==='string')o.collage.push({id:k,src:v})}
@@ -195,7 +200,7 @@ let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimat
 const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="meye">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}<span class="msync" id="msync"></span><button class="mgear" data-a="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>`;
 function avatars(){const P=F.fam.people.slice(0,5);return P.length?`<div class="mav">${P.map((p,i)=>`<i style="--h:${(i*67+12)%360}" title="${esc(p.name)}">${esc((p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').slice(0,1).toUpperCase()||'•')}</i>`).join('')}</div>`:''}
 function cover(t,big){const c=t.local.collage;if(c.length>=3&&big)return `<div class="mcl n3">${c.slice(0,3).map(p=>`<img src="${p.src}" alt="" loading="lazy">`).join('')}</div>`;if(c.length)return `<img class="mcv" src="${c[0].src}" alt="" loading="lazy">`;return `<div class="mart">${(window.SCENES||{})[t.scene]||(window.SCENES||{}).sunset||''}</div>`}
-function openUrl(t,d){return 'trip.html?t='+encodeURIComponent(t.id)+(d?'&d='+d:'')}
+function openUrl(t,d){return 'trip.html?t='+encodeURIComponent(t.id)+(Number.isInteger(d)?'&d='+d:'')}
 function onThisDay(){const n=new Date(),md=String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),y=n.getFullYear();const out=[];
  TRIPS.forEach(t=>{if(t.sample)return;t.days.forEach(d=>{if(d.date.slice(5)===md&&+d.date.slice(0,4)<y)out.push({t,d,yrs:y-(+d.date.slice(0,4))})})});return out}
 function vTrips(){const tday=todayIso(),live=TRIPS.filter(t=>t.status==='live'&&!t.sample),up=TRIPS.filter(t=>t.status==='upcoming'&&!t.sample).sort((a,b)=>a.start<b.start?-1:1),done=TRIPS.filter(t=>t.status==='done'&&!t.sample).sort((a,b)=>a.start>b.start?-1:1),samples=TRIPS.filter(t=>t.sample&&!F.hidden.ids.includes(t.id));
@@ -203,7 +208,7 @@ function vTrips(){const tday=todayIso(),live=TRIPS.filter(t=>t.status==='live'&&
  if(installNeeded())h+=`<div class="mcard minst"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
  live.forEach(t=>{const di=t.days.findIndex(d=>d.date===tday);h+=`<a class="mlive" href="${openUrl(t)}"><div class="mlb">${cover(t,true)}</div><div class="mlt"><span class="mtag live">● Live now</span><h2>${esc(t.title)}</h2><p>Day ${di+1} of ${t.days.length} · ${esc(t.days[di]?t.days[di].title:'')}</p><span class="mgo">Open today’s plan →</span></div></a>`});
  up.forEach((t,i)=>{const dd=Math.round(dnum(t.start)-dnum(tday)),pk=packPct(t);h+=`<a class="mnext${i?' small':''}" href="${openUrl(t)}"><div class="mring" style="--p:${Math.max(4,Math.min(100,100-dd))}"><b>${dd}</b><small>day${dd===1?'':'s'}</small></div><div><span class="mtag">Coming up</span><h2>${esc(t.title)}</h2><p>${esc(fmtRange(t.start,t.end))}</p><div class="mready"><span>Packing ${pk}%</span><span>${t.local.collage.length} photos</span></div></div></a>`});
- const otd=onThisDay();if(otd.length){const o=otd[0];h+=`<a class="motd" href="${openUrl(o.t,o.d.n)}"><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></a>`}
+ const otd=onThisDay();if(otd.length){const o=otd[0];h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}"><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></a>`}
  h+=`<div class="msec"><h2>Completed</h2><span>${done.length} trip${done.length===1?'':'s'}</span></div>`;
  h+=done.length?`<div class="mgrid">${done.map(t=>`<a class="mtile" href="${openUrl(t)}" aria-label="${esc(t.title)}, completed"><div class="mtc">${cover(t,true)}<span class="mstamp">Completed<br><small>${MON[isoP(t.end).mo]} ${isoP(t.end).y}</small></span></div><div class="mtt"><b>${esc(t.title)}</b><small>${esc(fmtRange(t.start,t.end))}</small><div class="mtm"><span>${t.days.length} days</span><span>${t.local.photos} photos</span><span>${Object.keys(t.places).length} places</span></div></div></a>`).join('')}</div>`:'<div class="mcard mempty">Finished trips land here with their photos and memories.</div>';
  h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, builds the trip with its own brand-new look, and adds it here. It shows up on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
@@ -228,12 +233,12 @@ function vFamily(){let h=head('People and papers','Family');
  h+=`<div class="mpeople">${F.fam.people.map((p,i)=>`<button class="mperson" data-a="person" data-i="${i}"><i style="--h:${(i*67+12)%360}">${esc((p.name||'?').slice(0,1).toUpperCase())}</i><b>${esc(p.name)}</b><small>${esc(pDesc(p))}</small></button>`).join('')}<button class="mperson add" data-a="person" data-i="-1"><i>+</i><b>Add someone</b><small>Family or friends</small></button></div>`;
  if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">I filled in names from the Andaman trip. Tap a person to fix names, dates of birth and the due date.</p>`;
  const alerts=docAlerts();if(alerts.length)h+=`<div class="mcard malert">${alerts.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`;
- const ids=Object.keys(F.vault.docs).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
+ const ids=Object.keys(F.vault.docs).filter(k=>!F.vault.docs[k].del).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
  h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',has?'':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<button class="mbtn" data-a="vadd">+ Add a document</button></div>`;
  h+=`<p class="mnote">Everything here is encrypted with your passphrase and shared only with your partner’s phone.</p>`;
  $('mpane').innerHTML=h}
 function docAlerts(){const out=[],t=todayIso(),next=TRIPS.filter(x=>x.status==='upcoming'&&!x.sample).sort((a,b)=>a.start<b.start?-1:1)[0];
- for(const id in F.vault.docs){const d=F.vault.docs[id];if(!d.exp)continue;const left=dnum(d.exp)-dnum(t);
+ for(const id in F.vault.docs){const d=F.vault.docs[id];if(d.del||!d.exp)continue;const left=dnum(d.exp)-dnum(t);
   if(left<0)out.push(['bad',(d.name||'A document')+' has expired',(d.owner?d.owner+' · ':'')+'expired '+fmtD(d.exp)]);
   else if(next&&dnum(d.exp)<dnum(next.end)+183)out.push(['warn',(d.name||'A document')+' expires within 6 months of '+next.short,'Expires '+fmtD(d.exp)+'. Many countries need 6 months of passport validity.']);
   else if(left<120)out.push(['warn',(d.name||'A document')+' expires soon','Expires '+fmtD(d.exp)])}
@@ -293,16 +298,17 @@ async function vdocView(id){const d=F.vault.docs[id]||{},u=VPH[id];vurls.forEach
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
   for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const s=Math.min(3,(Math.min(innerWidth-24,900)*dpr*1.4)/base.width);const vp=pg.getViewport({scale:s});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);vc.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
  else{const im=new Image();im.src=u;im.alt='';vc.appendChild(im)}}catch(e){vc.innerHTML='<p class="mnote">Could not open this file.</p>'}}
-async function vdel(id,b){if(!arm(b,'v'+id,'Tap again'))return;delete F.vault.docs[id];delete VPH[id];await dset('mytrips','ph',id,undefined);await change('vault');queuePh(id,true);close();render(true);toast('Deleted')}
+async function vdel(id,b){if(!arm(b,'v'+id,'Tap again'))return;F.vault.docs[id]={del:true,at:Date.now()};delete VPH[id];await dset('mytrips','ph',id,undefined);await change('vault');queuePh(id,true);close();render(true);toast('Deleted')}
 function importSheet(){sheet(`<h2>Import a trip file</h2><p class="mnote" style="margin:0">Normally Claude adds new trips here for you. If Claude gave you a trip file instead (it ends in .mytrip), choose it here. It is checked, encrypted and shared with your partner.</p><div class="merr" id="ie" hidden></div><div class="mrow"><button class="mbtn" data-a="ipick">Choose the trip file</button><button class="mbtn plain" data-a="close">Cancel</button></div>`)}
 function ipick(){const pk=document.createElement('input');pk.type='file';pk.accept='.mytrip,.json,.bin,application/json,application/octet-stream';pk.style.display='none';document.body.appendChild(pk);
  pk.onchange=async()=>{const f=pk.files&&pk.files[0];setTimeout(()=>pk.remove(),300);if(!f)return;const err=m=>{const e=$('ie');if(e){e.textContent=m;e.hidden=false}else toast(m)};
   if(f.size>3e6){err('That file is too big to be a trip file.');return}
-  try{const u8=new Uint8Array(await f.arrayBuffer());let def=null;try{def=JSON.parse(td.decode(u8))}catch(e){}if(!def||!def.days){try{def=JSON.parse(td.decode(await openBytes(u8)))}catch(e){}}
+  try{const u8=new Uint8Array(await f.arrayBuffer());let def=null;try{def=JSON.parse(td.decode(await openBytes(u8)))}catch(e){}
    if(!def||!Array.isArray(def.days)){err('This is not a trip file made for this app, or it was made with a different passphrase.');return}
    const s=summarise(def,'import');if(!s){err('The trip file has no dated days.');return}
    if(s.id==='andaman'||TRIPS.some(t=>t.id===s.id&&t.src!=='import')){err('A trip with this name is already in the app.');return}
-   F.trips.list=F.trips.list.filter(x=>x.id!==s.id);def.id=s.id;F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+s.id,await seal(def));await change('trips');close();await refreshTrips();toast('Trip added: '+s.title)}
+   def.id=s.id;if((await seal(def)).length>700000){err('This trip file is too big to share between phones. Ask Claude to add it to the app instead.');return}
+   F.trips.list=F.trips.list.filter(x=>x&&x.id!==s.id);F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+s.id,await seal(def));await change('trips');close();await refreshTrips();toast('Trip added: '+s.title)}
   catch(e){err('Could not read that file.')}};pk.click()}
 function settingsSheet(){const c=cfg();sheet(`<h2>Settings</h2>
  <div class="mcard"><small class="meye">Sharing</small><div>${!c?'Not set up':SY.denied?'Blocked. Check the Firebase rules.':SY.live?'Connected. Family, Kit and documents are shared with your partner.':'Offline right now. Changes are saved here and sent later.'}</div>${OB.length?`<small>${OB.length} change${OB.length>1?'s':''} waiting to send</small>`:''}</div>
@@ -361,7 +367,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
-async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await change('kit');if(s==='fam'||s==='both')await change('fam');
+async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
  await buildTrips();render();pull();flush();

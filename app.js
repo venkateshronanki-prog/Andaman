@@ -89,7 +89,13 @@ async function loadPayload(){
   if(!D){const c=await IDB.get('kv','def');if(typeof c==='string')D=await unseal(c)}
   if(!D||!Array.isArray(D.days))throw new Error('trip missing');
   try{await IDB.set('kv','def',await seal(D))}catch(e){}}
- D.days=D.days.filter(d=>d&&Number.isInteger(d.n)&&Array.isArray(d.items));D.docs=Array.isArray(D.docs)?D.docs:[];D.book=Array.isArray(D.book)?D.book:[];D.todo=Array.isArray(D.todo)?D.todo:[];D.ess=Array.isArray(D.ess)?D.ess:[];D.do=Array.isArray(D.do)?D.do:[];D.dont=Array.isArray(D.dont)?D.dont:[];
+ D.days=D.days.filter(d=>d&&Number.isInteger(d.n)&&Array.isArray(d.items));
+ if(!IS_AN){const S=v=>typeof v==='string'?v:v==null?'':String(v),W=v=>/^[\w-]+$/.test(S(v))?S(v):'';
+  D.days.forEach(d=>{d.title=S(d.title);d.stay=S(d.stay);d.note=S(d.note);d.th=W(d.th)||'sky';d.sc=W(d.sc)||'pin';if(d.dow!=null)d.dow=S(d.dow).slice(0,4);
+   d.items=d.items.filter(i=>i&&typeof i==='object'&&/^[\w.~:@+-]+$/.test(S(i.id))&&normT(i.t)).map(i=>({id:S(i.id),t:normT(i.t),x:S(i.x).slice(0,400)||'…',g:(Array.isArray(i.g)?i.g:[]).filter(g=>Array.isArray(g)).map(g=>[W(g[0])||'a',S(g[1])]),docs:(Array.isArray(i.docs)?i.docs:[]).map(S)}))});
+  D.book=D.book.filter(b=>b&&typeof b==='object').map(b=>Object.assign({},b,{k:S(b.k),c:W(b.c)||'sky',t:S(b.t),w:S(b.w),ref:S(b.ref),pol:S(b.pol),cat:S(b.cat),amt:+b.amt||0,docs:(Array.isArray(b.docs)?b.docs:[]).map(S),ph:b.ph?S(b.ph):''}));
+  D.docs=D.docs.filter(x=>x&&typeof x==='object'&&/^[\w-]+$/.test(S(x.id))&&/^[\w.-]+$/.test(S(x.file))).map(x=>Object.assign({},x,{title:S(x.title),grp:S(x.grp)||'Documents',mime:S(x.mime),src:S(x.src)||'file'}));
+  const L=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&Array.isArray(x[1])).map(x=>[S(x[0]),x[1].map(S)]);D.todo=L(D.todo);D.ess=L(D.ess);D.do=D.do.map(S);D.dont=D.dont.map(S)}D.docs=Array.isArray(D.docs)?D.docs:[];D.book=Array.isArray(D.book)?D.book:[];D.todo=Array.isArray(D.todo)?D.todo:[];D.ess=Array.isArray(D.ess)?D.ess:[];D.do=Array.isArray(D.do)?D.do:[];D.dont=Array.isArray(D.dont)?D.dont:[];
  DAYS=D.days;DOCS=D.docs;BOOK=D.book;TODO0=D.todo;buildTC()}
 
 /* ================= Firestore REST sync ================= */
@@ -174,11 +180,12 @@ async function runOp(op){
 async function flush(){
  if(flushing||!cfg()||!K||SYNC.ro||SYNC.denied)return;flushing=true;
  let wrote=0;try{while(ST.ob.length){const op=ST.ob[0];
-  try{await runOp(op);ST.ob.shift();retry=0;wrote++;save()}
+  const snap=JSON.stringify(op.doc||null);
+  try{await runOp(op);const i=ST.ob.indexOf(op);if(i>=0){if(op.k==='item'&&JSON.stringify(op.doc||null)!==snap){op.base=ST.syn.items[op.id]?ST.syn.items[op.id].rev:op.base}else ST.ob.splice(i,1)}retry=0;wrote++;save()}
   catch(e){
-   if(e&&e.code==='conflict'){ST.ob.shift();ST.cf.push({id:op.id,mine:op.doc,theirs:e.remote,rr:e.rr||0});save();status();showConflict();continue}
+   if(e&&e.code==='conflict'){{const i=ST.ob.indexOf(op);if(i>=0)ST.ob.splice(i,1)}ST.cf.push({id:op.id,mine:op.doc,theirs:e.remote,rr:e.rr||0});save();status();showConflict();continue}
    if(e&&e.code==='denied'){SYNC.denied=true;SYNC.err=e.msg||'Access denied';break}
-   if(e&&e.code==='invalid'){toast('One change could not be shared and was kept on this phone.');ST.ob.shift();save();continue}
+   if(e&&e.code==='invalid'){toast('One change could not be shared and was kept on this phone.');{const i=ST.ob.indexOf(op);if(i>=0)ST.ob.splice(i,1)}save();continue}
    retry++;setTimeout(flush,Math.min(30000,1500*Math.pow(2,Math.min(retry,4))));break}}
   if(wrote){try{const v=Date.now()+'.'+DEV();await api('PATCH','meta/beat',[],{fields:encFields({v,at:Date.now()})});SYNC.beat=v}catch(e){}}
  }finally{flushing=false;status();softRender()}}
@@ -221,8 +228,8 @@ function clock(){const p=ST.ui.pv;if(p&&okDay(p.day)&&p.m>=0)return{day:p.day,m:
  const n=ist();const live=DAYS.find(d=>TC.iso[d.n]===n.iso);if(live)return{day:live.n,m:n.m,live:true};
  const f=isoP(TC.iso[DAYS[0].n]);const diff=Math.ceil((Date.UTC(f.y,f.mo,f.d)-Date.UTC(n.y,n.mo,n.d))/864e5);return{day:diff>0?DAYS[0].n:DAYS[DAYS.length-1].n,m:0,before:diff>0,after:diff<=0,diff}}
 let tab='today',sel=null;
-const theme=d=>`--tbg:var(--${d.th});--ts:var(--${d.th}-s)`;
-const dow=d=>d.dow+' '+dayLbl(d.n);
+const theme=d=>{const t=/^[\w-]+$/.test(String(d.th||''))?d.th:'sky';return `--tbg:var(--${t});--ts:var(--${t}-s)`};
+const dow=d=>esc(d.dow)+' '+dayLbl(d.n);
 const early=its=>its.length&&mins(its[0].t)<360;
 const ICON={today:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',trip:'<path d="M3 12l18-8-7 18-3-8z"/>',book:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M9 9h5a2 2 0 010 4h-4a2 2 0 000 4h5"/>',mem:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>'};
 const TABS0=[['today','Today'],['trip','Trip'],['book','Bookings'],['list','Lists'],['money','Money']],TABSRO=[['mem','Memories'],['today','Days'],['book','Bookings'],['list','Lists'],['money','Money']];
@@ -257,7 +264,7 @@ function taCard(n){const p=TA_PLACE[n]||'Andaman',q=encodeURIComponent(p);
 function viewToday(){
  const c=clock();if(sel==null||!dayOf(sel))sel=c.day;const d=dayOf(sel);const its=itemsFor(sel);const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}
  let h=`${back()}<div class="top"><div><div class="eyebrow">${dow(d)}</div><h1>${esc(d.title)}</h1></div></div>${installBanner()}${stat()}`;
- h+=`<div class="chips" role="group" aria-label="Pick a day">${DAYS.map(x=>`<button class="chip${x.n===c.day&&(c.live||c.pv)?' today':''}" data-d="${x.n}" aria-pressed="${x.n===sel}"><b>${dom(x.n)}</b><span>${x.dow}</span></button>`).join('')}</div>`;
+ h+=`<div class="chips" role="group" aria-label="Pick a day">${DAYS.map(x=>`<button class="chip${x.n===c.day&&(c.live||c.pv)?' today':''}" data-d="${x.n}" aria-pressed="${x.n===sel}"><b>${dom(x.n)}</b><span>${esc(x.dow)}</span></button>`).join('')}</div>`;
  if(RO)h+=`<div class="note memnote" style="margin:0 0 14px"><b>A completed trip.</b> Photos and notes are kept safe as memories. <button class="btn ghost" data-t="mem" style="padding:4px 10px;min-height:0;border-radius:10px">Open Memories</button></div>`;
  else if(!c.live&&!c.pv)h+=`<div class="note" style="margin:0 0 14px;background:var(--sky)"><b style="color:var(--sky-s)">${c.before?`Trip starts in ${c.diff} day${c.diff===1?'':'s'}.`:'Trip is over.'}</b> The Now card goes live on ${MON[isoP(TC.iso[DAYS[0].n]).mo]} ${dom(DAYS[0].n)}. <button class="btn ghost" data-a="pvon" style="padding:4px 10px;min-height:0;border-radius:10px">Preview a time</button></div>`;
  if(c.pv)h+=`<div class="card" style="margin-bottom:14px"><div class="eyebrow" style="margin-bottom:8px">Preview mode</div><div class="pv"><select class="in" id="pvd" aria-label="Preview day">${DAYS.map(x=>`<option value="${x.n}"${x.n===c.day?' selected':''}>${dow(x)}</option>`).join('')}</select><input class="in" id="pvt" type="time" value="${hm(c.m)}" aria-label="Preview time"></div><button class="btn ghost" data-a="pvoff">Use real clock</button></div>`;
@@ -272,7 +279,7 @@ function viewToday(){
  if(d.note)h+=`<div class="note"><b>Note.</b> ${esc(d.note)}</div>`;
  $('pane').innerHTML=h;status();paintInfo();wxFetch();tdFetch();if(isNow)paintNow()}
 function row(it,dn){const k=it.id;
- return `<li data-id="${esc(k)}" class="${dn.has(k)?'done':''}">${thumb(it)}<div class="x"><div class="tt">${it.t}${it.pending?'<span class="pend" title="Not shared yet"></span>':''}</div>${esc(it.x)}${it.g.map(g=>`<div class="tag ${g[0]}">${esc(g[1])}</div>`).join('')}${it.docs.length?`<div class="dchips">${it.docs.map(i=>`<button class="dchip" data-doc="${i}">${esc(docShort(i))}</button>`).join('')}</div>`:''}${xtra(it)}</div><div class="acts"><button class="ck" data-k="${esc(k)}" aria-label="Mark done"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button><button data-edit="${esc(k)}" aria-label="Edit activity"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></div></li>`}
+ return `<li data-id="${esc(k)}" class="${dn.has(k)?'done':''}">${thumb(it)}<div class="x"><div class="tt">${esc(it.t)}${it.pending?'<span class="pend" title="Not shared yet"></span>':''}</div>${esc(it.x)}${it.g.map(g=>`<div class="tag ${esc(g[0])}">${esc(g[1])}</div>`).join('')}${it.docs.length?`<div class="dchips">${it.docs.map(i=>`<button class="dchip" data-doc="${esc(i)}">${esc(docShort(i))}</button>`).join('')}</div>`:''}${xtra(it)}</div><div class="acts"><button class="ck" data-k="${esc(k)}" aria-label="Mark done"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button><button data-edit="${esc(k)}" aria-label="Edit activity"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button></div></li>`}
 function paintNow(){
  const c=clock();const el=$('nowc');if(!el)return;const its=itemsFor(sel);if(!its.length){el.innerHTML='<div class="big">No activities today.</div>';return}
  let cur=-1;its.forEach((it,i)=>{if(mins(it.t)<=c.m)cur=i});let html;
@@ -293,12 +300,12 @@ const docById=id=>DOCS.find(x=>x.id===id)||{id,title:'Document',grp:'',pages:0};
 const docShort=id=>{const d=docById(id);return d.grp==='Flights'||d.grp==='Ferries'?'Ticket':d.grp==='Plan'?'Plan':'Voucher'};
 function viewBook(){const tot=BOOK.reduce((a,b)=>a+b.amt,0);
  let h=`${back()}<div class="top"><div><div class="eyebrow">All confirmed</div><h1>Bookings</h1></div><span class="pill mint">${BOOK.length} items</span></div>${stat()}${RO?'':comingUp()}${myDocs()}${famDocs()}<div class="bk">`;
- BOOK.forEach(b=>{h+=`<article class="bc"><div class="h"><div><span class="pill ${b.c}">${b.k}</span><h3 style="margin-top:6px">${esc(b.t)}</h3><div class="w">${esc(b.w)}</div></div><div class="amt">${inr(b.amt)}</div></div>
+ BOOK.forEach(b=>{h+=`<article class="bc"><div class="h"><div><span class="pill ${esc(b.c)}">${esc(b.k)}</span><h3 style="margin-top:6px">${esc(b.t)}</h3><div class="w">${esc(b.w)}</div></div><div class="amt">${inr(b.amt)}</div></div>
  <div class="kv"><span class="k">Ref</span><code>${esc(b.ref)}</code><button class="cp" data-cp="${esc(b.ref)}">Copy</button></div>
  ${b.ph?`<div class="kv"><span class="k">Phone</span><code>${esc(b.ph)}</code><button class="cp" data-cp="${esc(b.ph)}">Copy</button></div>`:''}
- <div class="w">${esc(b.pol)}</div><div class="dchips">${b.docs.map(i=>`<button class="dchip" data-doc="${i}">Open ${esc(docById(i).title.replace(/^[^:]*: /,'').slice(0,34))}</button>`).join('')}</div></article>`});
+ <div class="w">${esc(b.pol)}</div><div class="dchips">${(b.docs||[]).map(i=>`<button class="dchip" data-doc="${esc(i)}">Open ${esc(docById(i).title.replace(/^[^:]*: /,'').slice(0,34))}</button>`).join('')}</div></article>`});
  h+=`</div><div class="card" style="margin-top:14px;display:flex;justify-content:space-between"><b>Total paid</b><span class="amt">${inr(tot)}</span></div><div class="sec"><h2>All documents</h2><span class="prog">${DOCS.length} originals · work offline</span></div>`;
- TC.docGroups.forEach(g=>{h+=`<div class="eyebrow" style="margin:12px 0 6px">${g}</div><div class="dgrp">${DOCS.filter(d=>d.grp===g).map(d=>`<button class="drow" data-doc="${d.id}"><span>${esc(d.title)}</span><small>${d.mime==='application/pdf'?'PDF':'Image'}</small></button>`).join('')}</div>`});
+ TC.docGroups.forEach(g=>{h+=`<div class="eyebrow" style="margin:12px 0 6px">${esc(g)}</div><div class="dgrp">${DOCS.filter(d=>d.grp===g).map(d=>`<button class="drow" data-doc="${esc(d.id)}"><span>${esc(d.title)}</span><small>${d.mime==='application/pdf'?'PDF':'Image'}</small></button>`).join('')}</div>`});
  $('pane').innerHTML=h;status()}
 function viewList(){const st=ST.syn.chk;
  let h=`${back()}<div class="top"><div><div class="eyebrow">Tick as you go</div><h1>Lists</h1></div></div>${stat()}`;
@@ -326,7 +333,7 @@ let errs=0;
 const scKey=()=>tab==='today'?'today-'+sel:tab;
 function enter(){const p=$('pane');if(!p)return;p.classList.remove('enter');void p.offsetWidth;p.classList.add('enter');clearTimeout(enter.t);enter.t=setTimeout(()=>p.classList.remove('enter'),320)}
 function centerChip(){try{const c=document.querySelector('.chips');if(!c)return;const a=c.querySelector('[aria-pressed="true"]');if(!a)return;c.scrollLeft+=(a.getBoundingClientRect().left-c.getBoundingClientRect().left)-(c.clientWidth-a.offsetWidth)/2}catch(e){}}
-function render(restore){const p=$('pane');RO=roMode();document.documentElement.classList.toggle('ro',RO);if(RO&&tab==='trip')tab='mem';if(!RO&&tab==='mem'&&!clock().after)tab='today';drawNav();
+function render(restore){const p=$('pane');RO=roMode();document.documentElement.classList.toggle('ro',RO);if(RO){delete ST.ui.pv;if(tab==='trip')tab='mem'}if(!RO&&tab==='mem'&&!realAfter())tab='today';drawNav();
  try{VIEWS[tab]()}catch(e){errs++;fixed(e);try{VIEWS[tab]()}catch(e2){if(errs<4){sel=null;tab='today';try{VIEWS.today()}catch(e3){p.innerHTML='<div class="card empty">We repaired the saved data. Close and reopen the app if this stays blank.</div>'}}}}
  const k=scKey();
  if(restore==='keep'){}
@@ -418,7 +425,7 @@ function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.pr
  <div class="srow"><span>Stretch screen down</span><span id="v-fit">${fitVal()}</span></div><input class="ios" type="range" id="r-fit" min="0" max="70" step="1" value="${fitVal()}" style="--p:${100*fitVal()/70}%">
  <div class="srow" style="margin-top:6px"><span>Lift bar up</span><span id="v-lift">${lsGet('an_lift','0')}</span></div><input class="ios" type="range" id="r-lift" min="0" max="40" step="1" value="${lsGet('an_lift','0')}" style="--p:${100*lsGet('an_lift','0')/40}%">
  <button class="btn ghost" data-a="fitreset" style="width:100%;margin-top:8px">Reset to standard position</button><p class="route" style="margin:6px 0 0">Stretch fills a blank strip under the bar. Lift raises the bar if it is cut off. Reset puts both back to the standard position and keeps them there.</p></div>
-  ${clock().after?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
+  ${realAfter()?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
   <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
   <div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">Soft baby themes, and eat, avoid and precaution notes for Kiana\u2019s mum on every activity.</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>
   <p class="route" id="kcombo" style="margin:0" ${kidOn()&&momOn()?'':'hidden'}>Both modes are on: Family Magic ✨ is active.</p>
@@ -887,7 +894,8 @@ function spendChart(ex,env,spent){try{if(!ex.length)return'';const by={},ord=s=>
 
 /* ================= trip config: dates, places, themes (Andaman built in, other trips from their trip file) ================= */
 const ED_KEY='mt_edit_'+TID;
-function roMode(){try{const c=clock();return !!(c.after&&!c.pv&&lsGet(ED_KEY,'0')!=='1')}catch(e){return false}}
+function realAfter(){try{return ist().iso>TC.iso[DAYS[DAYS.length-1].n]}catch(e){return false}}
+function roMode(){try{return !!(realAfter()&&lsGet(ED_KEY,'0')!=='1')}catch(e){return false}}
 function hashStr(s){let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
 const GEN_MIS=['Spot something you have never seen before and tell everyone','Count 10 things that are blue today','Be the photo captain: choose the best photo of the day','Find a leaf, a stone and a flower','Learn one new word from where we are','Wave hello to 3 new friends','Collect a small treasure for the memory box','Draw today in 3 quick pictures before bed','Find the tallest thing you can see','Make up a song about today','Spot an animal and give it a name','Try one new food and give it stars'];
 const GEN_SIS=['Be mummy’s helper: carry her water bottle','Remind mummy to sit and rest','Pick a tiny treasure for the baby','Tell the baby about the best part of today','Hold mummy’s hand on the steps','Sing a soft song for the baby'];
