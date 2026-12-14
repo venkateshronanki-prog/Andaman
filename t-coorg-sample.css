@@ -1,0 +1,43 @@
+/* "Grove" design for the Coorg sample trip: forest greens, paper, serif headlines, ticket-style timeline. */
+:root[data-trip="coorg-sample"]{--bg:#EDEFE4;--card:#FBFBF3;--ink:#1C2A1F;--soft:#5B6A5C;--line:#D6DCC9;--accent:#2F5D3A;--accent-ink:#F3F0E2;
+ --sky:#DCE8D2;--sky-s:#2F5D3A;--mint:#E3EDD5;--mint-s:#3D6B2E;--peach:#F3E3CF;--peach-s:#8A4F1E;--lav:#E6E2EE;--lav-s:#5A4A7E;--butter:#F2EBC8;--butter-s:#6F5A12;--rose:#F1DADA;--rose-s:#8C3B3B;
+ --ok:#3D6B2E;--warn:#6F5A12;--bad:#8C3B3B;--shadow:0 1px 0 rgba(28,42,31,.05),0 14px 30px -18px rgba(28,42,31,.35);--hi:rgba(255,255,255,.6);--glass:rgba(251,251,243,.78);
+ --disp:ui-serif,'New York','Iowan Old Style',Georgia,serif;--body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root[data-trip="coorg-sample"]{--bg:#111710;--card:#192118;--ink:#E7ECDD;--soft:#A1AE9B;--line:#2A3528;--accent:#A5D38E;--accent-ink:#0E160D;
+ --sky:#22301F;--sky-s:#B8DDA4;--mint:#20321F;--mint-s:#A5D38E;--peach:#3A2C1D;--peach-s:#EDC08F;--lav:#2B2838;--lav-s:#C9BCEB;--butter:#34301B;--butter-s:#E5D58C;--rose:#3A2324;--rose-s:#EBA9A9;
+ --ok:#A5D38E;--warn:#E5D58C;--bad:#EBA9A9;--shadow:0 14px 30px -18px rgba(0,0,0,.7);--hi:rgba(255,255,255,.08);--glass:rgba(25,33,24,.8);color-scheme:dark}}
+:root[data-trip="coorg-sample"] body{background:var(--bg) radial-gradient(120% 60% at 100% 0,color-mix(in srgb,var(--accent) 10%,transparent),transparent 60%) no-repeat}
+:root[data-trip="coorg-sample"] .top h1{font-size:clamp(26px,7.6vw,34px);letter-spacing:-.015em}
+:root[data-trip="coorg-sample"] .eyebrow{color:var(--accent);letter-spacing:.16em}
+:root[data-trip="coorg-sample"] .mtback{color:var(--accent)}
+/* nav: a floating dark leaf */
+:root[data-trip="coorg-sample"] nav{position:relative;margin:0 12px calc(10px + var(--sab));border-radius:28px;border:0;background:var(--ink);box-shadow:0 18px 40px -14px rgba(0,0,0,.45);padding:6px}
+:root[data-trip="coorg-sample"] nav button{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+:root[data-trip="coorg-sample"] nav button[aria-selected="true"]{background:var(--bg);color:var(--ink);box-shadow:none}
+/* day chips become date tiles */
+:root[data-trip="coorg-sample"] .chip{border-radius:14px;min-width:62px;padding:8px 12px;border:1.5px solid var(--line);background:var(--card);box-shadow:none}
+:root[data-trip="coorg-sample"] .chip b{font-size:22px}
+:root[data-trip="coorg-sample"] .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);box-shadow:none}
+:root[data-trip="coorg-sample"] .chip[aria-pressed="true"] span{color:var(--bg)}
+/* cover and cards */
+:root[data-trip="coorg-sample"] .cover,:root[data-trip="coorg-sample"] .hero{border-radius:8px 32px 8px 32px}
+:root[data-trip="coorg-sample"] .card{border-radius:6px 22px 6px 22px;border:1.5px solid var(--line)}
+:root[data-trip="coorg-sample"] .now{border-radius:6px 28px 6px 28px;background:var(--ink);color:var(--bg)}
+:root[data-trip="coorg-sample"] .now .eyebrow,:root[data-trip="coorg-sample"] .now .tm{color:color-mix(in srgb,var(--bg) 75%,transparent)}
+:root[data-trip="coorg-sample"] .btn{border-radius:999px}
+:root[data-trip="coorg-sample"] .btn.ghost{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+/* timeline as perforated tickets */
+:root[data-trip="coorg-sample"] ol.tl{gap:10px}
+:root[data-trip="coorg-sample"] .tl li{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px;position:relative}
+:root[data-trip="coorg-sample"] .tl li::before{content:'';position:absolute;left:66px;top:10px;bottom:10px;border-left:2px dashed var(--line)}
+:root[data-trip="coorg-sample"] .tl li.cur{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+:root[data-trip="coorg-sample"] .tl .tt{font-family:var(--disp);font-size:17px;font-weight:700;color:var(--accent)}
+:root[data-trip="coorg-sample"] .tl .th{border-radius:12px}
+:root[data-trip="coorg-sample"] .tl li.done{opacity:.72}
+:root[data-trip="coorg-sample"] .pill{border-radius:8px}
+:root[data-trip="coorg-sample"] .glance{border-radius:999px}
+:root[data-trip="coorg-sample"] .now .nx{background:rgba(255,255,255,.1);color:var(--bg)}
+:root[data-trip="coorg-sample"] .now .nx small{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+:root[data-trip="coorg-sample"] .now .bar{background:rgba(255,255,255,.16)}
+:root[data-trip="coorg-sample"] .now .bar i{background:var(--accent)}
+@media (prefers-color-scheme:dark){:root[data-trip="coorg-sample"] .now{background:#24321F;color:var(--ink)}:root[data-trip="coorg-sample"] .now .nx{color:var(--ink)}}

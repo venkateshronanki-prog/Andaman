@@ -10,10 +10,26 @@ const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2
 function normT(t){const m=/^\s*(\d{1,2})[:.](\d{2})\s*$/.exec(String(t));if(!m)return null;const h=+m[1],n=+m[2];if(h>23||n>59)return null;return String(h).padStart(2,'0')+':'+m[2]}
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+/* ================= which trip is open (trip.html?t=<id>) ================= */
+const QS=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams('')}})();
+const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman';
+const IS_AN=TID==='andaman';
+const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CACHE='mt-v2';
+let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
+/* read another database of this app (the My Trips home keeps the key, family and kit there) */
+function idbRead(name,store,key,prefix){return new Promise(res=>{try{const r=indexedDB.open(name);r.onupgradeneeded=()=>{const d=r.result;['kv','ph'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s)})};
+ r.onsuccess=()=>{const db=r.result;try{if(!db.objectStoreNames.contains(store)){db.close();res(prefix?{}:undefined);return}const os=db.transaction(store).objectStore(store);
+  if(prefix){const out={};const q=os.openCursor();q.onsuccess=()=>{const c=q.result;if(c){if(String(c.key).startsWith(prefix))out[c.key]=c.value;c.continue()}else{db.close();res(out)}};q.onerror=()=>{db.close();res(out)}}
+  else{const q=os.get(key);q.onsuccess=()=>{db.close();res(q.result)};q.onerror=()=>{db.close();res(undefined)}}}catch(e){try{db.close()}catch(x){}res(prefix?{}:undefined)}};
+ r.onerror=()=>res(prefix?{}:undefined);r.onblocked=()=>res(prefix?{}:undefined)}catch(e){res(prefix?{}:undefined)}})}
+function idbWrite(name,store,key,val){return new Promise(res=>{try{const r=indexedDB.open(name);r.onupgradeneeded=()=>{const d=r.result;['kv','ph'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s)})};
+ r.onsuccess=()=>{const db=r.result;try{const t=db.transaction(store,'readwrite');val===undefined?t.objectStore(store).delete(key):t.objectStore(store).put(val,key);t.oncomplete=()=>{db.close();res(true)};t.onerror=()=>{db.close();res(false)}}catch(e){try{db.close()}catch(x){}res(false)}};r.onerror=()=>res(false)}catch(e){res(false)}})}
 const IDB={db:null,fail:false,mem:{kv:{},ph:{}},
- open(){return new Promise(res=>{try{const r=indexedDB.open('an-trip',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('ph'))d.createObjectStore('ph')};r.onsuccess=()=>{IDB.db=r.result;res(true)};r.onerror=()=>{IDB.fail=true;res(false)};r.onblocked=()=>{IDB.fail=true;res(false)}}catch(e){IDB.fail=true;res(false)}})},
+ open(){return new Promise(res=>{try{const r=indexedDB.open(IS_AN?'an-trip':'tr-'+TID,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('ph'))d.createObjectStore('ph')};r.onsuccess=()=>{IDB.db=r.result;res(true)};r.onerror=()=>{IDB.fail=true;res(false)};r.onblocked=()=>{IDB.fail=true;res(false)}}catch(e){IDB.fail=true;res(false)}})},
  get(s,k){if(IDB.fail)return Promise.resolve(IDB.mem[s][k]);return new Promise(res=>{try{const q=IDB.db.transaction(s).objectStore(s).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})},
  set(s,k,v){IDB.mem[s][k]=v;if(IDB.fail)return Promise.resolve(true);return new Promise(res=>{try{const t=IDB.db.transaction(s,'readwrite');t.objectStore(s).put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)}catch(e){res(false)}})},
  del(s,k){delete IDB.mem[s][k];if(IDB.fail)return Promise.resolve(true);return new Promise(res=>{try{const t=IDB.db.transaction(s,'readwrite');t.objectStore(s).delete(k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)}catch(e){res(false)}})},
@@ -22,8 +38,9 @@ const IDB={db:null,fail:false,mem:{kv:{},ph:{}},
 /* ================= state, validation, self-repair ================= */
 let ST=null;      // {syn,ob,cf,done,ui,dev,cfg}
 const phMem={};
-const okItem=v=>v&&typeof v==='object'&&Number.isInteger(v.rev)&&(v.del===true||(typeof v.x==='string'&&v.x.trim()&&normT(v.t)&&v.d>=10&&v.d<=20));
-const okDoc=d=>d&&typeof d==='object'&&(d.del===true||(typeof d.x==='string'&&d.x.trim()&&normT(d.t)&&d.d>=10&&d.d<=20));
+const okDay=n=>Number.isInteger(n)&&(DAYS.length?DAYS.some(d=>d.n===n):(IS_AN?n>=10&&n<=20:n>=0&&n<=400));
+const okItem=v=>v&&typeof v==='object'&&Number.isInteger(v.rev)&&(v.del===true||(typeof v.x==='string'&&v.x.trim()&&normT(v.t)&&okDay(v.d)));
+const okDoc=d=>d&&typeof d==='object'&&(d.del===true||(typeof d.x==='string'&&d.x.trim()&&normT(d.t)&&okDay(d.d)));
 const okOp=o=>o&&typeof o==='object'&&((o.k==='item'&&typeof o.id==='string'&&/^[\w.~:@+-]+$/.test(o.id)&&okDoc(o.doc)&&Number.isInteger(o.base))||((o.k==='set'||o.k==='del')&&typeof o.path==='string'&&/^(photos|expenses|checks|meta)\/[\w.~:@+-]+$/.test(o.path)&&(o.k==='del'||(o.doc&&typeof o.doc==='object'))));
 let healed=0;
 function blank(){return{syn:{items:{},exp:{},chk:{},meta:{}},ob:[],cf:[],done:[],ui:{tab:'today',sel:null,sc:{},day:null},dev:null,cfg:null}}
@@ -40,14 +57,14 @@ function heal(){let n=0;
   ST.cf=ST.cf.filter(c=>c&&typeof c.id==='string'&&okDoc(c.mine));
   if(!ST.ui||typeof ST.ui!=='object'){ST.ui=B.ui;n++}
   if(!ST.ui.sc||typeof ST.ui.sc!=='object')ST.ui.sc={};
-  if(!['today','trip','book','list','money'].includes(ST.ui.tab))ST.ui.tab='today';
+  if(!['today','trip','book','list','money','mem'].includes(ST.ui.tab))ST.ui.tab='today';
  }catch(e){ST=blank();n++}
  if(n){healed+=n;save()}
  return n}
 let saveT=0;
-function save(now){if(!ST)return;clearTimeout(saveT);const go=()=>{IDB.set('kv','state',JSON.parse(JSON.stringify(ST)));try{localStorage.setItem('an-ui',JSON.stringify(ST.ui))}catch(e){}};if(now)go();else saveT=setTimeout(go,120)}
+function save(now){if(!ST)return;clearTimeout(saveT);const go=()=>{IDB.set('kv','state',JSON.parse(JSON.stringify(ST)));try{localStorage.setItem(LK('ui'),JSON.stringify(ST.ui))}catch(e){}};if(now)go();else saveT=setTimeout(go,120)}
 window.addEventListener('pagehide',()=>save(true));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){lsSet('an_seen',String(Date.now()));save(true)}else{poll();try{wxFetch();tdFetch()}catch(e){}try{locFix();const c=clock();if(c.live&&!ST.ui.pv&&ST.ui.day&&ST.ui.day!==c.day&&tab==='today'&&!document.querySelector('.ov')){sel=c.day;ST.ui.day=c.day;render('saved')}}catch(e){}}});
+document.addEventListener('visibilitychange',()=>{if(!ST||!TC)return;if(document.hidden){lsSet(LK('seen'),String(Date.now()));save(true)}else{if(!RO)poll();try{wxFetch();tdFetch()}catch(e){}try{locFix();const c=clock();if(c.live&&!ST.ui.pv&&ST.ui.day&&ST.ui.day!==TC.iso[c.day]&&tab==='today'&&!document.querySelector('.ov')){sel=c.day;ST.ui.day=TC.iso[c.day];render('saved')}}catch(e){}}});
 function getPh(id){return phMem[id]||null}
 async function setPh(id,img){if(img){phMem[id]=img;await IDB.set('ph',id,img)}else{delete phMem[id];await IDB.del('ph',id)}}
 
@@ -55,7 +72,7 @@ async function setPh(id,img){if(img){phMem[id]=img;await IDB.set('ph',id,img)}el
 let K=null,KRAW=null,TRIP=null;
 async function deriveRaw(pass,salt,iter){const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},base,256))}
 async function setKey(raw){KRAW=raw;K=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
- const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...raw,...te.encode('trip')])));TRIP=[...h].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
+ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...raw,...te.encode(IS_AN?'trip':'trip:'+TID)])));TRIP=[...h].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function sealBytes(u8){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},K,u8));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
 async function openBytes(u8){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.subarray(0,12)},K,u8.subarray(12)))}
 const seal=async o=>b64(await sealBytes(te.encode(JSON.stringify(o))));
@@ -64,8 +81,16 @@ const unseal=async s=>JSON.parse(td.decode(await openBytes(unb64(s))));
 /* ================= data (decrypted payload) ================= */
 let D=null,DAYS=[],DOCS=[],BOOK=[],TODO0=[];
 const SC=window.SCENES||{};
-async function loadPayload(){const P=window.PAYLOAD;if(!P)throw new Error('payload missing');D=JSON.parse(td.decode(await openBytes(unb64(P.ct))));
- DAYS=D.days;DOCS=D.docs;BOOK=D.book;TODO0=D.todo}
+async function loadPayload(){
+ if(IS_AN){const P=window.PAYLOAD;if(!P)throw new Error('payload missing');D=JSON.parse(td.decode(await openBytes(unb64(P.ct))))}
+ else{let sealed=await idbRead('mytrips','kv','tripdef:'+TID);
+  if(typeof sealed!=='string'){try{const r=await fetch('trips.json',{cache:'no-store'});if(r.ok){const L=await r.json();const e=(Array.isArray(L)?L:[]).find(x=>x&&x.id===TID);if(e&&e.file){const f=await fetch(e.file);if(f.ok){const u8=new Uint8Array(await f.arrayBuffer());D=JSON.parse(td.decode(await openBytes(u8)))}}}}catch(e){}}
+  else D=await unseal(sealed);
+  if(!D){const c=await IDB.get('kv','def');if(typeof c==='string')D=await unseal(c)}
+  if(!D||!Array.isArray(D.days))throw new Error('trip missing');
+  try{await IDB.set('kv','def',await seal(D))}catch(e){}}
+ D.days=D.days.filter(d=>d&&Number.isInteger(d.n)&&Array.isArray(d.items));D.docs=Array.isArray(D.docs)?D.docs:[];D.book=Array.isArray(D.book)?D.book:[];D.todo=Array.isArray(D.todo)?D.todo:[];D.ess=Array.isArray(D.ess)?D.ess:[];D.do=Array.isArray(D.do)?D.do:[];D.dont=Array.isArray(D.dont)?D.dont:[];
+ DAYS=D.days;DOCS=D.docs;BOOK=D.book;TODO0=D.todo;buildTC()}
 
 /* ================= Firestore REST sync ================= */
 const FS={base:'https://firestore.googleapis.com/v1'};
@@ -92,12 +117,14 @@ async function api(method,path,qs,body){
  throw{code:'invalid',msg:j&&j.error&&j.error.message}}
 async function listAll(coll,mask){const out=[];let tok='';for(let i=0;i<40;i++){const qs=[['pageSize','300']];if(tok)qs.push(['pageToken',tok]);(mask||[]).forEach(m=>qs.push(['mask.fieldPaths',m]));const r=await api('GET',coll,qs);if(r.status!==200||!r.json)throw{code:'unavailable'};const j=r.json;(j.documents||[]).forEach(d=>out.push(d));tok=j.nextPageToken;if(!tok)break}return out}
 const idOf=d=>d.name.split('/').pop();
-async function wire(path,doc){const[c]=path.split('/');if(c==='photos')return{by:doc.by||'',at:doc.at||0,ct:await seal({img:doc.img})};if(c==='expenses')return{by:doc.by||'',at:doc.at||0,ct:await seal(doc)};return doc}
+async function wire(path,doc){const[c,id]=path.split('/');if(c==='photos')return{by:doc.by||'',at:doc.at||0,ct:await seal({img:doc.img})};if(c==='expenses')return{by:doc.by||'',at:doc.at||0,ct:await seal(doc)};if(c==='meta'&&id==='lists')return{at:doc.at||0,ct:await seal({l:doc.l})};return doc}
 async function itemFromRemote(d){const f=decFields(d.fields);if(!Number.isInteger(f.rev)||typeof f.ct!=='string')return null;try{const o=await unseal(f.ct);const v=Object.assign({},o,{rev:f.rev,ut:d.updateTime});return okItem(v)?v:null}catch(e){return null}}
-async function poll(){
- if(!cfg()||!K||SYNC.busy||document.hidden)return;SYNC.busy=true;
+async function poll(force){
+ if(!cfg()||!K||!ST||SYNC.busy||document.hidden)return;SYNC.busy=true;
  try{
   let ch=false;
+  // cheap check first: one read of the change beacon; skip the full read when nothing changed (full read at least every 5 min)
+  if(!force&&SYNC.full&&Date.now()-SYNC.full<300000){try{const b=await api('GET','meta/beat');const bv=b.status===200?String(decFields(b.json.fields).v||''):'none';if(bv===SYNC.beat){SYNC.live=true;SYNC.denied=false;SYNC.err='';SYNC.last=Date.now();status();return}SYNC.nbeat=bv}catch(e){if(e&&e.code==='denied')throw e}}
   // items
   const its=await listAll('items');const seen={};
   for(const d of its){const id=idOf(d);const o=ST.syn.items[id];seen[id]=1;if(o&&o.ut===d.updateTime)continue;const v=await itemFromRemote(d);if(v){ST.syn.items[id]=v;ch=true}}
@@ -114,6 +141,10 @@ async function poll(){
   // checks + budget
   const cks=await listAll('checks');for(const d of cks){const id=idOf(d);const f=decFields(d.fields);if(typeof f.v==='boolean'&&!pendingPath('checks/'+id)&&ST.syn.chk[id]!==f.v){ST.syn.chk[id]=f.v;ch=true}}
   const mt=await listAll('meta');for(const d of mt){if(idOf(d)==='budget'){const f=decFields(d.fields);if(typeof f.v==='number'&&!pendingPath('meta/budget')&&ST.syn.meta.budget!==f.v){ST.syn.meta.budget=f.v;ch=true}}}
+  // custom lists (from the Kit)
+  for(const d of mt){if(idOf(d)==='lists'){const f=decFields(d.fields);if(typeof f.ct==='string'&&!pendingPath('meta/lists')){try{const o=await unseal(f.ct);if(Array.isArray(o.l)&&JSON.stringify(ST.syn.meta.lists||[])!==JSON.stringify(o.l)){ST.syn.meta.lists=o.l;ch=true}}catch(e){}}}}
+  if(SYNC.nbeat!==undefined){SYNC.beat=SYNC.nbeat;delete SYNC.nbeat}else{try{const b=mt.find(d=>idOf(d)==='beat');SYNC.beat=b?String(decFields(b.fields).v||''):'none'}catch(e){}}
+  SYNC.full=Date.now();
   SYNC.live=true;SYNC.denied=false;SYNC.err='';SYNC.last=Date.now();
   if(ch){detect();save();softRender()}
   status();
@@ -138,25 +169,26 @@ async function runOp(op){
    try{const w=await api('PATCH','items/'+op.id,pre,body);const nv=await itemFromRemote(w.json);if(nv)ST.syn.items[op.id]=nv;else ST.syn.items[op.id]=Object.assign({},op.doc,{rev:rr+1});return}
    catch(e){if(e&&e.code==='precondition')continue;throw e}}
   throw{code:'unavailable'}}
- else if(op.k==='set'){const[c,id]=op.path.split('/');await api('PATCH',op.path,[],{fields:encFields(await wire(op.path,op.doc))});if(c==='expenses')ST.syn.exp[id]=op.doc;if(c==='checks')ST.syn.chk[id]=op.doc.v;if(c==='meta'&&id==='budget')ST.syn.meta.budget=op.doc.v}
+ else if(op.k==='set'){const[c,id]=op.path.split('/');await api('PATCH',op.path,[],{fields:encFields(await wire(op.path,op.doc))});if(c==='expenses')ST.syn.exp[id]=op.doc;if(c==='checks')ST.syn.chk[id]=op.doc.v;if(c==='meta'&&id==='budget')ST.syn.meta.budget=op.doc.v;if(c==='meta'&&id==='lists')ST.syn.meta.lists=op.doc.l}
  else if(op.k==='del'){await api('DELETE',op.path,[])}}
 async function flush(){
  if(flushing||!cfg()||!K||SYNC.ro||SYNC.denied)return;flushing=true;
- try{while(ST.ob.length){const op=ST.ob[0];
-  try{await runOp(op);ST.ob.shift();retry=0;save()}
+ let wrote=0;try{while(ST.ob.length){const op=ST.ob[0];
+  try{await runOp(op);ST.ob.shift();retry=0;wrote++;save()}
   catch(e){
    if(e&&e.code==='conflict'){ST.ob.shift();ST.cf.push({id:op.id,mine:op.doc,theirs:e.remote,rr:e.rr||0});save();status();showConflict();continue}
    if(e&&e.code==='denied'){SYNC.denied=true;SYNC.err=e.msg||'Access denied';break}
    if(e&&e.code==='invalid'){toast('One change could not be shared and was kept on this phone.');ST.ob.shift();save();continue}
    retry++;setTimeout(flush,Math.min(30000,1500*Math.pow(2,Math.min(retry,4))));break}}
+  if(wrote){try{const v=Date.now()+'.'+DEV();await api('PATCH','meta/beat',[],{fields:encFields({v,at:Date.now()})});SYNC.beat=v}catch(e){}}
  }finally{flushing=false;status();softRender()}}
 function detect(){let moved=false;ST.ob=ST.ob.filter(o=>{if(o.k!=='item')return true;const r=ST.syn.items[o.id];const rr=r?r.rev:0;if(rr===o.base)return true;
   if(r&&sameItem(r,o.doc)){moved=true;return false}
   ST.cf.push({id:o.id,mine:o.doc,theirs:r||null,rr});moved=true;return false});
  if(moved){save();showConflict()}}
-setInterval(()=>{if(ST&&ST.ob.length)flush()},20000);
-setInterval(()=>poll(),12000);
-window.addEventListener('online',()=>{retry=0;flush();poll();try{locFix();wxFetch();tdFetch()}catch(e){}});
+setInterval(()=>{if(ST&&TC&&ST.ob.length)flush()},20000);
+setInterval(()=>{if(TC&&!RO)poll()},12000);
+window.addEventListener('online',()=>{if(!TC)return;retry=0;flush();poll();try{locFix();wxFetch();tdFetch()}catch(e){}});
 const DEV=()=>{if(!ST.dev){ST.dev='d'+Math.random().toString(36).slice(2,8);save()}return ST.dev};
 
 /* ================= derived data ================= */
@@ -178,17 +210,23 @@ function kindOf(x){const s=x.toLowerCase();
  if(/beach|radhanagar|kalapathar|bharatpur|laxmanpur|cove|sand|swim|pool/.test(s))return'beach';
  if(/check in|check-in|check out|hotel|nap|rest|bed|sleep|lights out|freshen|resort/.test(s))return'bed';
  if(/pack|id\b|print|ticket/.test(s))return'pack';return'pin'}
-function ist(){const d=new Date(Date.now()+19800000);return{y:d.getUTCFullYear(),mo:d.getUTCMonth(),d:d.getUTCDate(),m:d.getUTCHours()*60+d.getUTCMinutes()}}
-const TRIP0=Date.UTC(2026,9,10);
-function clock(){const p=ST.ui.pv;if(p&&p.day>=10&&p.day<=20&&p.m>=0)return{day:p.day,m:p.m,pv:true};
- const n=ist();if(n.y===2026&&n.mo===9&&n.d>=10&&n.d<=20)return{day:n.d,m:n.m,live:true};
- const diff=Math.ceil((TRIP0-Date.UTC(n.y,n.mo,n.d))/864e5);return{day:diff>0?10:20,m:0,before:diff>0,after:diff<=0,diff}}
+const TZ=()=>(TC&&Number.isFinite(TC.tz)?TC.tz:330)*60000;
+function ist(){const d=new Date(Date.now()+TZ());return{y:d.getUTCFullYear(),mo:d.getUTCMonth(),d:d.getUTCDate(),m:d.getUTCHours()*60+d.getUTCMinutes(),iso:d.toISOString().slice(0,10)}}
+const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
+const dom=n=>{const p=isoP(TC.iso[n]);return p?p.d:n};
+const dayLbl=n=>{const p=isoP(TC.iso[n]);return p?p.d+' '+MON[p.mo]:String(n)};
+const dIdx=n=>DAYS.findIndex(d=>d.n===n);
+const tripUTC=(n,h,m)=>{const p=isoP(TC.iso[n]);return p?Date.UTC(p.y,p.mo,p.d,h||0,m||0)-TZ():0};
+function clock(){const p=ST.ui.pv;if(p&&okDay(p.day)&&p.m>=0)return{day:p.day,m:p.m,pv:true};
+ const n=ist();const live=DAYS.find(d=>TC.iso[d.n]===n.iso);if(live)return{day:live.n,m:n.m,live:true};
+ const f=isoP(TC.iso[DAYS[0].n]);const diff=Math.ceil((Date.UTC(f.y,f.mo,f.d)-Date.UTC(n.y,n.mo,n.d))/864e5);return{day:diff>0?DAYS[0].n:DAYS[DAYS.length-1].n,m:0,before:diff>0,after:diff<=0,diff}}
 let tab='today',sel=null;
 const theme=d=>`--tbg:var(--${d.th});--ts:var(--${d.th}-s)`;
-const dow=d=>d.dow+' '+d.n+' Oct';
+const dow=d=>d.dow+' '+dayLbl(d.n);
 const early=its=>its.length&&mins(its[0].t)<360;
-const ICON={today:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',trip:'<path d="M3 12l18-8-7 18-3-8z"/>',book:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M9 9h5a2 2 0 010 4h-4a2 2 0 000 4h5"/>'};
-const TABS=[['today','Today'],['trip','Trip'],['book','Bookings'],['list','Lists'],['money','Money']];
+const ICON={today:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',trip:'<path d="M3 12l18-8-7 18-3-8z"/>',book:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M9 9h5a2 2 0 010 4h-4a2 2 0 000 4h5"/>',mem:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>'};
+const TABS0=[['today','Today'],['trip','Trip'],['book','Bookings'],['list','Lists'],['money','Money']],TABSRO=[['mem','Memories'],['today','Days'],['book','Bookings'],['list','Lists'],['money','Money']];
+const tabsNow=()=>RO?TABSRO:TABS0;
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 function fixed(e){healed++;try{heal()}catch(x){}try{console.warn('auto-fixed',e&&(e.message||e.code))}catch(x){}}
 function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.length;let h;
@@ -200,9 +238,10 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
  else h=`<b>Synced</b><span>Shared with your partner</span>`;
  el.innerHTML=h+`<span class="sbtns${/<button/.test(h)?'':' push'}"><button class="gear" data-a="search" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button class="sos" data-a="sos" aria-label="Emergency card">SOS</button>${cfg()?'<button class="gear" data-a="settings" aria-label="Settings">⚙</button>':''}</span>`}
 const stat=()=>`<div class="stat" id="stat"></div>`;
+const back=()=>`<a class="mtback" href="index.html" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`;
 
 /* ================= views ================= */
-function drawNav(){$('nav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}
+function drawNav(){$('nav').innerHTML=tabsNow().map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}
 function thumb(it){const ph=getPh(it.id),k=kindOf(it.x);
  return `<button class="th" data-ph="${esc(it.id)}" data-q="${esc(it.x.slice(0,60))}" aria-label="${ph?'Change photo':'Add photo'}">${ph?`<img src="${ph}" alt="">`:`<svg viewBox="0 0 96 96" width="52" height="52" aria-hidden="true"><use href="#k-${k}"/></svg>`}<i>${ph?'✎':'+'}</i></button>`}
 function installBanner(){let standalone=false;try{standalone=!!(window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))}catch(e){}if(standalone||ST.ui.nohint)return'';
@@ -217,9 +256,10 @@ function taCard(n){const p=TA_PLACE[n]||'Andaman',q=encodeURIComponent(p);
  return `<div class="card ta"><div class="eyebrow" style="margin-bottom:8px">Activities and food · ${esc(p)}</div><div class="tarow"><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20things%20to%20do" target="_blank" rel="noopener noreferrer">Things to do</a><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20restaurants" target="_blank" rel="noopener noreferrer">Where to eat</a><a class="btn ghost" data-ta="1" href="${TA_APP}" target="_blank" rel="noopener noreferrer">Open TripAdvisor</a></div></div>`}
 function viewToday(){
  const c=clock();if(sel==null||!dayOf(sel))sel=c.day;const d=dayOf(sel);const its=itemsFor(sel);const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}
- let h=`<div class="top"><div><div class="eyebrow">${dow(d)}</div><h1>${esc(d.title)}</h1></div></div>${installBanner()}${stat()}`;
- h+=`<div class="chips" role="group" aria-label="Pick a day">${DAYS.map(x=>`<button class="chip${x.n===c.day&&(c.live||c.pv)?' today':''}" data-d="${x.n}" aria-pressed="${x.n===sel}"><b>${x.n}</b><span>${x.dow}</span></button>`).join('')}</div>`;
- if(!c.live&&!c.pv)h+=`<div class="note" style="margin:0 0 14px;background:var(--sky)"><b style="color:var(--sky-s)">${c.before?`Trip starts in ${c.diff} day${c.diff===1?'':'s'}.`:'Trip is over.'}</b> The Now card goes live on Oct 10. <button class="btn ghost" data-a="pvon" style="padding:4px 10px;min-height:0;border-radius:10px">Preview a time</button></div>`;
+ let h=`${back()}<div class="top"><div><div class="eyebrow">${dow(d)}</div><h1>${esc(d.title)}</h1></div></div>${installBanner()}${stat()}`;
+ h+=`<div class="chips" role="group" aria-label="Pick a day">${DAYS.map(x=>`<button class="chip${x.n===c.day&&(c.live||c.pv)?' today':''}" data-d="${x.n}" aria-pressed="${x.n===sel}"><b>${dom(x.n)}</b><span>${x.dow}</span></button>`).join('')}</div>`;
+ if(RO)h+=`<div class="note memnote" style="margin:0 0 14px"><b>A completed trip.</b> Photos and notes are kept safe as memories. <button class="btn ghost" data-t="mem" style="padding:4px 10px;min-height:0;border-radius:10px">Open Memories</button></div>`;
+ else if(!c.live&&!c.pv)h+=`<div class="note" style="margin:0 0 14px;background:var(--sky)"><b style="color:var(--sky-s)">${c.before?`Trip starts in ${c.diff} day${c.diff===1?'':'s'}.`:'Trip is over.'}</b> The Now card goes live on ${MON[isoP(TC.iso[DAYS[0].n]).mo]} ${dom(DAYS[0].n)}. <button class="btn ghost" data-a="pvon" style="padding:4px 10px;min-height:0;border-radius:10px">Preview a time</button></div>`;
  if(c.pv)h+=`<div class="card" style="margin-bottom:14px"><div class="eyebrow" style="margin-bottom:8px">Preview mode</div><div class="pv"><select class="in" id="pvd" aria-label="Preview day">${DAYS.map(x=>`<option value="${x.n}"${x.n===c.day?' selected':''}>${dow(x)}</option>`).join('')}</select><input class="in" id="pvt" type="time" value="${hm(c.m)}" aria-label="Preview time"></div><button class="btn ghost" data-a="pvoff">Use real clock</button></div>`;
  const isNow=(c.live||c.pv)&&c.day===sel;
  if(isNow)h+=`<div id="leavec"></div><section class="now" style="${theme(d)}" id="nowc"></section>`;
@@ -236,15 +276,15 @@ function row(it,dn){const k=it.id;
 function paintNow(){
  const c=clock();const el=$('nowc');if(!el)return;const its=itemsFor(sel);if(!its.length){el.innerHTML='<div class="big">No activities today.</div>';return}
  let cur=-1;its.forEach((it,i)=>{if(mins(it.t)<=c.m)cur=i});let html;
- if(cur===its.length-1&&c.m>=mins(its[cur].t)+90)html=`<div class="lbl"><span class="eyebrow">Day complete</span></div><div class="big">That's a wrap for day ${sel-9}. Rest well.</div>`;
+ if(cur===its.length-1&&c.m>=mins(its[cur].t)+90)html=`<div class="lbl"><span class="eyebrow">Day complete</span></div><div class="big">That's a wrap for day ${dIdx(sel)+1}. Rest well.</div>`;
  else{const ci=cur>=0?its[cur]:null,ni=its[cur+1];const left=ni?mins(ni.t)-c.m:0;const span=ci&&ni?mins(ni.t)-mins(ci.t):1;const pr=ci&&ni?Math.min(100,Math.max(0,100*(c.m-mins(ci.t))/span)):0;
-  html=`<div class="lbl"><span class="eyebrow">${ci?'Now':'Up first'}</span><span class="tm">${hm(c.m)} IST${c.pv?' · preview':''}</span></div><div class="big">${esc(ci?ci.x:ni.x)}</div>${ci&&ni?`<div class="bar" aria-hidden="true"><i style="width:${pr}%"></i></div>`:''}${ni&&ci?`<div class="nx"><small>Next at ${ni.t} · in ${left>=60?Math.floor(left/60)+' h '+(left%60)+' min':left+' min'}</small><div>${esc(ni.x)}</div></div>`:''}`}
+  html=`<div class="lbl"><span class="eyebrow">${ci?'Now':'Up first'}</span><span class="tm">${hm(c.m)}${TC.tzName?' '+TC.tzName:''}${c.pv?' · preview':''}</span></div><div class="big">${esc(ci?ci.x:ni.x)}</div>${ci&&ni?`<div class="bar" aria-hidden="true"><i style="width:${pr}%"></i></div>`:''}${ni&&ci?`<div class="nx"><small>Next at ${ni.t} · in ${left>=60?Math.floor(left/60)+' h '+(left%60)+' min':left+' min'}</small><div>${esc(ni.x)}</div></div>`:''}`}
  el.innerHTML=html;
  document.querySelectorAll('.tl li[data-id]').forEach((li,i)=>{li.classList.toggle('cur',i===cur);li.classList.toggle('past',i<cur)});paintLeave()}
 function viewTrip(){const c=clock();
- const sub=c.pv?'Preview mode':c.before?`Starts in ${c.diff} day${c.diff===1?'':'s'}`:c.live?`Day ${c.day-9} of 11`:'Trip complete';
- let h=`<div class="top"><div><div class="eyebrow">Oct 10 to 20, 2026</div><h1>Imagicaa and the islands</h1></div><span class="pill">${sub}</span></div>${installBanner()}${stat()}
- <div class="hero"><div class="art">${SC.sunset||''}</div><div class="meta"><div class="route">Hyderabad → Mumbai → Imagicaa → Port Blair → Havelock → Neil → Port Blair → Hyderabad</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill mint">2 adults + 1 child</span><span class="pill butter">11 days</span><span class="pill peach">6 hotels booked</span></div></div></div>
+ const sub=c.pv?'Preview mode':c.before?`Starts in ${c.diff} day${c.diff===1?'':'s'}`:c.live?`Day ${dIdx(c.day)+1} of ${DAYS.length}`:'Trip complete';
+ let h=`${back()}<div class="top"><div><div class="eyebrow">${esc(TC.range)}</div><h1>${esc(TC.title)}</h1></div><span class="pill">${sub}</span></div>${installBanner()}${stat()}
+ <div class="hero"><div class="art">${SC[TC.heroScene]||SC.sunset||''}</div><div class="meta"><div class="route">${esc(TC.route)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${TC.pills.map(p=>`<span class="pill ${esc(p[0])}">${esc(p[1])}</span>`).join('')}</div></div></div>${c.after&&!RO?'<button class="btn ghost" data-t="mem" style="width:100%;margin:0 0 12px">Open Memories</button>':''}
  <div class="sec"><h2>Day by day</h2><span class="prog">Tap a day to open it</span></div><div class="dcards">`;
  DAYS.forEach(d=>{const its=itemsFor(d.n),cv=getPh('cover-'+d.n);h+=`<button class="dc" data-go="${d.n}" style="${theme(d)}"><div class="th">${cv?`<img src="${cv}" alt="">`:SC[d.sc]||''}</div><div class="tx"><small>${dow(d)}${early(its)?' · early start':''} · ${its.length} activities</small><b>${esc(d.title)}</b><small>${esc(d.stay.replace(/ \(.*\)/,''))}</small></div></button>`});
  h+=`</div><p class="route" style="text-align:center;margin:20px 0 4px">Edits are shared with your partner when you are online.</p>`;
@@ -252,47 +292,48 @@ function viewTrip(){const c=clock();
 const docById=id=>DOCS.find(x=>x.id===id)||{id,title:'Document',grp:'',pages:0};
 const docShort=id=>{const d=docById(id);return d.grp==='Flights'||d.grp==='Ferries'?'Ticket':d.grp==='Plan'?'Plan':'Voucher'};
 function viewBook(){const tot=BOOK.reduce((a,b)=>a+b.amt,0);
- let h=`<div class="top"><div><div class="eyebrow">All confirmed</div><h1>Bookings</h1></div><span class="pill mint">${BOOK.length} items</span></div>${stat()}${comingUp()}${myDocs()}<div class="bk">`;
+ let h=`${back()}<div class="top"><div><div class="eyebrow">All confirmed</div><h1>Bookings</h1></div><span class="pill mint">${BOOK.length} items</span></div>${stat()}${RO?'':comingUp()}${myDocs()}${famDocs()}<div class="bk">`;
  BOOK.forEach(b=>{h+=`<article class="bc"><div class="h"><div><span class="pill ${b.c}">${b.k}</span><h3 style="margin-top:6px">${esc(b.t)}</h3><div class="w">${esc(b.w)}</div></div><div class="amt">${inr(b.amt)}</div></div>
  <div class="kv"><span class="k">Ref</span><code>${esc(b.ref)}</code><button class="cp" data-cp="${esc(b.ref)}">Copy</button></div>
  ${b.ph?`<div class="kv"><span class="k">Phone</span><code>${esc(b.ph)}</code><button class="cp" data-cp="${esc(b.ph)}">Copy</button></div>`:''}
  <div class="w">${esc(b.pol)}</div><div class="dchips">${b.docs.map(i=>`<button class="dchip" data-doc="${i}">Open ${esc(docById(i).title.replace(/^[^:]*: /,'').slice(0,34))}</button>`).join('')}</div></article>`});
  h+=`</div><div class="card" style="margin-top:14px;display:flex;justify-content:space-between"><b>Total paid</b><span class="amt">${inr(tot)}</span></div><div class="sec"><h2>All documents</h2><span class="prog">${DOCS.length} originals · work offline</span></div>`;
- ['Flights','Ferries','Stays','Plan'].forEach(g=>{h+=`<div class="eyebrow" style="margin:12px 0 6px">${g}</div><div class="dgrp">${DOCS.filter(d=>d.grp===g).map(d=>`<button class="drow" data-doc="${d.id}"><span>${esc(d.title)}</span><small>${d.mime==='application/pdf'?'PDF':'Image'}</small></button>`).join('')}</div>`});
+ TC.docGroups.forEach(g=>{h+=`<div class="eyebrow" style="margin:12px 0 6px">${g}</div><div class="dgrp">${DOCS.filter(d=>d.grp===g).map(d=>`<button class="drow" data-doc="${d.id}"><span>${esc(d.title)}</span><small>${d.mime==='application/pdf'?'PDF':'Image'}</small></button>`).join('')}</div>`});
  $('pane').innerHTML=h;status()}
 function viewList(){const st=ST.syn.chk;
- let h=`<div class="top"><div><div class="eyebrow">Tick as you go</div><h1>Lists</h1></div></div>${stat()}`;
+ let h=`${back()}<div class="top"><div><div class="eyebrow">Tick as you go</div><h1>Lists</h1></div></div>${stat()}`;
  const secs=[...TODO0,...D.ess.map(([a,b])=>['Pack: '+a,b])];
- secs.forEach(([name,items],si)=>{const n=items.filter((_,i)=>st[si+'-'+i]).length;h+=`<section class="card" style="margin-bottom:12px"><div class="sec" style="margin:0 0 6px"><h2>${esc(name)}</h2><span class="prog">${n}/${items.length}</span></div><div class="ls">${items.map((t,i)=>`<label><input type="checkbox" data-c="${si}-${i}" ${st[si+'-'+i]?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div></section>`});
+ secs.forEach(([name,items],si)=>{const n=items.filter((_,i)=>st[si+'-'+i]).length;h+=`<section class="card" style="margin-bottom:12px"><div class="sec" style="margin:0 0 6px"><h2>${esc(name)}</h2><span class="prog">${n}/${items.length}</span></div><div class="ls">${items.map((t,i)=>`<label><input type="checkbox" data-c="${si}-${i}" ${st[si+'-'+i]?'checked':''}${RO?' disabled':''}><span>${esc(t)}</span></label>`).join('')}</div></section>`});
+ h+=kitLists();
  h+=`<div class="two"><section class="card dd do"><h3>Do</h3><ul>${D.do.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section><section class="card dd dont"><h3>Don't</h3><ul>${D.dont.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section></div>`;
  $('pane').innerHTML=h;status()}
 const CATS=['Food','Cabs','Tickets','Shopping','Other'];
 function expList(){const m=ST.syn.exp;return Object.keys(m).map(id=>Object.assign({id},m[id])).sort((a,b)=>(a.at||0)-(b.at||0))}
-function viewMoney(){const ex=expList();const env=typeof ST.syn.meta.budget==='number'?ST.syn.meta.budget:37800;
+function viewMoney(){const ex=expList();const env=typeof ST.syn.meta.budget==='number'?ST.syn.meta.budget:TC.budget;
  const paid=BOOK.reduce((a,b)=>a+b.amt,0),spent=ex.reduce((a,b)=>a+b.a,0);const by={};CATS.forEach(c=>by[c]=0);ex.forEach(e=>{by[e.c]=(by[e.c]||0)+e.a});const mx=Math.max(1,...Object.values(by));
- let h=`<div class="top"><div><div class="eyebrow">On-trip spending</div><h1>Money</h1></div></div>${stat()}
+ let h=`${back()}<div class="top"><div><div class="eyebrow">On-trip spending</div><h1>Money</h1></div></div>${stat()}
  <div class="sum"><div class="card"><small>Paid in advance</small><b>${inr(paid)}</b></div><div class="card"><small>Logged on trip</small><b>${inr(spent)}</b></div><div class="card"><small>Budget for cabs, tickets, food</small><b>${inr(env)}</b></div><div class="card"><small>${env-spent>=0?'Left':'Over'}</small><b style="color:var(${env-spent>=0?'--ok':'--bad'})">${inr(Math.abs(env-spent))}</b></div></div>
  ${spendChart(ex,env,spent)}
- <div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Paid in advance, by type</div>${['Flights','Ferries','Stays','Park'].map(c=>{const v=BOOK.filter(b=>b.cat===c).reduce((a,b)=>a+b.amt,0);return `<div class="cat"><span>${c}</span><div class="tr"><i style="width:${100*v/paid}%"></i></div><b>${inr(v)}</b></div>`}).join('')}</div>
- <div class="sec"><h2>Add an expense</h2></div><form class="ex card" id="exf"><input class="in" id="exa" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in ₹" required aria-label="Amount"><select class="in" id="exc" aria-label="Category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><input class="in full" id="exn" placeholder="What was it for? (optional)" aria-label="Note"><button class="btn full" type="submit">Add expense</button></form>
+ <div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Paid in advance, by type</div>${TC.bookCats.map(c=>{const v=BOOK.filter(b=>b.cat===c).reduce((a,b)=>a+b.amt,0);return `<div class="cat"><span>${esc(c)}</span><div class="tr"><i style="width:${paid?100*v/paid:0}%"></i></div><b>${inr(v)}</b></div>`}).join('')}</div>
+ ${RO?'':`<div class="sec"><h2>Add an expense</h2></div><form class="ex card" id="exf"><input class="in" id="exa" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in ${IS_AN?'₹':esc(curSym(curSel()))}" required aria-label="Amount"><select class="in" id="exc" aria-label="Category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>${IS_AN?'':exExtra()}<input class="in full" id="exn" placeholder="What was it for? (optional)" aria-label="Note"><button class="btn full" type="submit">Add expense</button></form>`}${IS_AN?'':whoPaid(ex)}
  <div class="sec"><h2>Your spending</h2><span class="prog">${ex.length} entr${ex.length===1?'y':'ies'}</span></div>`;
- if(ex.length)h+=`<div class="card" style="margin-bottom:12px">${CATS.map(c=>`<div class="cat"><span>${c}</span><div class="tr"><i style="width:${100*by[c]/mx}%"></i></div><b>${inr(by[c])}</b></div>`).join('')}</div><div class="card">${ex.slice().reverse().map(e=>`<div class="rowx"><div><b>${esc(e.n||e.c)}</b><br><small>${esc(e.c)} · ${esc(e.d||'')}${e.by&&e.by!==DEV()?' · partner':''}</small></div><b>${inr(e.a)}</b><button class="dl" data-del="${esc(e.id)}" aria-label="Delete">×</button></div>`).join('')}</div>`;
+ if(ex.length)h+=`<div class="card" style="margin-bottom:12px">${CATS.map(c=>`<div class="cat"><span>${c}</span><div class="tr"><i style="width:${100*by[c]/mx}%"></i></div><b>${inr(by[c])}</b></div>`).join('')}</div><div class="card">${ex.slice().reverse().map(e=>`<div class="rowx"><div><b>${esc(e.n||e.c)}</b><br><small>${esc(e.c)} · ${esc(e.d||'')}${e.pb?' · paid by '+esc(e.pb):e.by&&e.by!==DEV()?' · partner':''}${e.cur&&e.cur!=='INR'&&e.fa?' · '+esc(e.cur)+' '+esc(String(e.fa)):''}</small></div><b>${inr(e.a)}</b>${RO?'':`<button class="dl" data-del="${esc(e.id)}" aria-label="Delete">×</button>`}</div>`).join('')}</div>`;
  else h+=`<div class="card empty">Nothing logged yet. Add your first cab, meal or ticket above.</div>`;
- h+=`<div class="sec"><h2>Budget</h2></div><div class="card"><label class="eyebrow" for="env">Spending budget (₹)</label><input class="in" id="env" type="number" inputmode="numeric" value="${env}" style="margin-top:6px"><p class="route" style="margin:8px 0 0">Starts at my upper estimate for cabs and activities. Food is extra, so raise it if you like.</p></div>`;
+ h+=`<div class="sec"><h2>Budget</h2></div><div class="card"><label class="eyebrow" for="env">Spending budget (₹)</label><input class="in" id="env" type="number" inputmode="numeric" value="${env}" style="margin-top:6px"${RO?' disabled':''}><p class="route" style="margin:8px 0 0">${esc(TC.budgetNote)}</p></div>`;
  $('pane').innerHTML=h;status()}
-const VIEWS={today:viewToday,trip:viewTrip,book:viewBook,list:viewList,money:viewMoney};
+const VIEWS={today:viewToday,trip:viewTrip,book:viewBook,list:viewList,money:viewMoney,mem:viewMem};
 let errs=0;
 const scKey=()=>tab==='today'?'today-'+sel:tab;
 function enter(){const p=$('pane');if(!p)return;p.classList.remove('enter');void p.offsetWidth;p.classList.add('enter');clearTimeout(enter.t);enter.t=setTimeout(()=>p.classList.remove('enter'),320)}
 function centerChip(){try{const c=document.querySelector('.chips');if(!c)return;const a=c.querySelector('[aria-pressed="true"]');if(!a)return;c.scrollLeft+=(a.getBoundingClientRect().left-c.getBoundingClientRect().left)-(c.clientWidth-a.offsetWidth)/2}catch(e){}}
-function render(restore){const p=$('pane');drawNav();
+function render(restore){const p=$('pane');RO=roMode();document.documentElement.classList.toggle('ro',RO);if(RO&&tab==='trip')tab='mem';if(!RO&&tab==='mem'&&!clock().after)tab='today';drawNav();
  try{VIEWS[tab]()}catch(e){errs++;fixed(e);try{VIEWS[tab]()}catch(e2){if(errs<4){sel=null;tab='today';try{VIEWS.today()}catch(e3){p.innerHTML='<div class="card empty">We repaired the saved data. Close and reopen the app if this stays blank.</div>'}}}}
  const k=scKey();
  if(restore==='keep'){}
  else if(restore==='saved'){p.scrollTop=(ST.ui.sc&&ST.ui.sc[k])||0}
  else{p.scrollTop=0;if(tab==='today'){const cl=document.querySelector('.tl li.cur');if(cl)setTimeout(()=>cl.scrollIntoView({block:'center'}),60)}}
  centerChip();requestAnimationFrame(centerChip);
- kidApply();ST.ui.tab=tab;ST.ui.sel=sel;ST.ui.day=ist().d;save()}
+ kidApply();ST.ui.tab=tab;ST.ui.sel=sel;ST.ui.day=ist().iso;save()}
 let lastTop=0;
 function softRender(){if(softRender.r)return;softRender.r=requestAnimationFrame(()=>{softRender.r=0;if($('layer').childElementCount||!D)return;const p=$('pane'),t=p.scrollTop;render('keep');p.scrollTop=t})}
 document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='pane'&&ST){ST.ui.sc[scKey()]=e.target.scrollTop;save()}},true);
@@ -348,11 +389,11 @@ async function shareOriginal(id){const d=DOCS.find(x=>x.id===id);if(!d)return;tr
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:d.title})}
   else{const u=URL.createObjectURL(f);docUrls.push(u);const a=document.createElement('a');a.href=u;a.download=d.src;document.body.appendChild(a);a.click();a.remove()}}catch(e){if(!e||e.name!=='AbortError')toast('Could not share the original')}}
 function photoView(id,q,title){try{const u=getPh('hi-'+id)||getPh(id);if(!u){photoSheet(id,q);return}cleanupDoc();
- $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(title||'Photo')}</b><button class="btn plain" data-a="phchange" data-id="${esc(id)}" data-q="${esc(q||'')}" style="min-height:40px">Change</button></header><div class="pg"><div class="vc" id="vc"></div><div class="hint">Tap the photo to zoom in or out. Change lets you replace or remove it.</div></div></div>`;
+ $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(title||'Photo')}</b>${RO?'<span style="min-width:60px"></span>':`<button class="btn plain" data-a="phchange" data-id="${esc(id)}" data-q="${esc(q||'')}" style="min-height:40px">Change</button>`}</header><div class="pg"><div class="vc" id="vc"></div><div class="hint">Tap the photo to zoom in or out.${RO?'':' Change lets you replace or remove it.'}</div></div></div>`;
  const im=new Image();im.alt='';im.dataset.z='1';im.style.cssText='width:100%;border-radius:8px';im.src=u;$('vc').appendChild(im);$('vc').dataset.ready='1'}catch(e){try{photoSheet(id,q)}catch(x){}}}
 function photoSheet(id,q){const has=!!getPh(id);
  openLayer(`<h2>${has?'Change photo':'Add photo'}</h2><p class="route" style="margin:0">Use your own photo, or find a real one on the web, save it to Photos, then choose it here.</p>
- <div class="ph-a"><button class="btn" data-a="choose" data-id="${esc(id)}">Choose or take a photo</button><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q+' Andaman')}">Search the web for a photo</a>${has?`<button class="btn bad" data-a="rmph" data-id="${esc(id)}">Remove photo</button>`:''}<button class="btn plain" data-a="close">Cancel</button></div>`)}
+ <div class="ph-a"><button class="btn" data-a="choose" data-id="${esc(id)}">Choose or take a photo</button><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q+' '+TC.region)}">Search the web for a photo</a>${has?`<button class="btn bad" data-a="rmph" data-id="${esc(id)}">Remove photo</button>`:''}<button class="btn plain" data-a="close">Cancel</button></div>`)}
 function pickPhoto(id){const pk=$('pick');pk.onchange=()=>{const f=pk.files&&pk.files[0];if(!f)return;const r=new FileReader();
  r.onerror=()=>toast('Could not read that photo');
  r.onload=()=>{const im=new Image();im.onerror=()=>toast('That file is not a photo');im.onload=async()=>{
@@ -377,7 +418,8 @@ function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.pr
  <div class="srow"><span>Stretch screen down</span><span id="v-fit">${fitVal()}</span></div><input class="ios" type="range" id="r-fit" min="0" max="70" step="1" value="${fitVal()}" style="--p:${100*fitVal()/70}%">
  <div class="srow" style="margin-top:6px"><span>Lift bar up</span><span id="v-lift">${lsGet('an_lift','0')}</span></div><input class="ios" type="range" id="r-lift" min="0" max="40" step="1" value="${lsGet('an_lift','0')}" style="--p:${100*lsGet('an_lift','0')/40}%">
  <button class="btn ghost" data-a="fitreset" style="width:100%;margin-top:8px">Reset to standard position</button><p class="route" style="margin:6px 0 0">Stretch fills a blank strip under the bar. Lift raises the bar if it is cut off. Reset puts both back to the standard position and keeps them there.</p></div>
-  <div class="swrow"><div><b>Kiana mode</b><p class="route" style="margin:2px 0 0">A fun theme for every day, falling stars and playful notes for Kiana.</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="Kiana mode"></div>
+  ${clock().after?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
+  <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
   <div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">Soft baby themes, and eat, avoid and precaution notes for Kiana\u2019s mum on every activity.</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>
   <p class="route" id="kcombo" style="margin:0" ${kidOn()&&momOn()?'':'hidden'}>Both modes are on: Family Magic ✨ is active.</p>
   <div class="swrow"><div><b>Sounds</b><p class="route" style="margin:2px 0 0">A 2 to 3 second tune. Works with or without the modes. Silent if the phone is on silent.</p></div><input class="sw" type="checkbox" switch data-a="ksnd" ${sndOn()?'checked':''} aria-label="Sounds"></div>
@@ -385,9 +427,9 @@ function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.pr
   <div class="swrow"><div><b>Match the plan to my location</b><p class="route" style="margin:2px 0 0">Uses your phone’s location to check you are where the day’s plan says. Never shared or saved anywhere except on this phone.</p></div><input class="sw" type="checkbox" switch data-a="locsw" ${locOn()?'checked':''} aria-label="Match the plan to my location"></div>
   <button class="btn ghost" data-a="kplay" style="width:100%">Play today\u2019s tune</button>
  <div><div class="eyebrow" style="margin-bottom:8px">Text size (this phone)</div><div class="fsz" role="group" aria-label="Text size">${[['s','Small','14px'],['m','Normal','17px'],['l','Large','20px'],['xl','Extra large','23px']].map(([k,l,s])=>`<button data-fs="${k}" aria-pressed="${k===curFs()}"><span style="font-size:${s};display:block">Aa</span><span style="font-size:11px">${l}</span></button>`).join('')}</div></div>
- <div><div class="eyebrow" style="margin-bottom:8px">Colour mode (this phone)</div><div class="pals" role="group" aria-label="Colour mode">${Object.keys(window.PALS).map(k=>`<button class="pal" data-pal="${k}" aria-pressed="${k===curPal()}"><i><b style="background:${window.PALS[k][1]}"></b><b style="background:${window.PALS[k][3]}"></b><b style="background:${window.PALS[k][2]}"></b></i>${window.PALS[k][0]}</button>`).join('')}</div></div>
+ ${IS_AN?'':'<!--'}<div><div class="eyebrow" style="margin-bottom:8px">Colour mode (this phone)</div><div class="pals" role="group" aria-label="Colour mode">${Object.keys(window.PALS).map(k=>`<button class="pal" data-pal="${k}" aria-pressed="${k===curPal()}"><i><b style="background:${window.PALS[k][1]}"></b><b style="background:${window.PALS[k][3]}"></b><b style="background:${window.PALS[k][2]}"></b></i>${window.PALS[k][0]}</button>`).join('')}</div></div>${IS_AN?'':'-->'}
  <div class="eyebrow" style="text-align:center;margin-top:10px;opacity:.6">${BUILD}</div>
- <div class="row"><button class="btn plain" data-a="lock">Lock app (forget passphrase)</button><button class="btn plain" data-a="close">Close</button></div>
+ <div class="row"><a class="btn ghost" href="index.html" style="flex:1">Back to My Trips</a><button class="btn plain" data-a="close">Close</button></div><div class="row"><button class="btn plain" data-a="lock">Lock app (forget passphrase)</button></div>
  <p class="route" style="margin:0">Version 2 · ${DEV()}<br>${screenInfo()}</p>`)}
 async function checkConn(){const er=$('s-e');er.hidden=false;er.style.color='var(--ink)';er.textContent='Checking…';try{await api('GET','items',[['pageSize','1']]);SYNC.live=true;SYNC.denied=false;er.textContent='Connected. Sync is working.';flush();poll()}catch(e){er.style.color='var(--bad)';er.textContent=e&&e.code==='denied'?'Firebase refused the request. Check the rules and API key.':e&&e.code==='nocfg'?'Add the project ID and API key first.':'Could not reach Firebase. Check your connection.'}}
 
@@ -397,8 +439,9 @@ function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 let XT={kid:'',places:[],deads:[],hosp:[]};
-async function loadExtras(){try{const r=await fetch('x-extras.bin');if(!r.ok)return;const o=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(o&&Array.isArray(o.places)){o.places=o.places.map(([a,q])=>[new RegExp(a,'i'),q]);XT=Object.assign(XT,o);if(!document.querySelector('#layer>*'))render('keep')}}catch(e){}}
-const KN=()=>XT.kid||'your child';
+async function loadExtras(){if(!IS_AN)return;try{const r=await fetch('x-extras.bin');if(!r.ok)return;const o=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(o&&Array.isArray(o.places)){o.places=o.places.map(([a,q])=>[new RegExp(a,'i'),q]);XT=Object.assign(XT,o);if(!document.querySelector('#layer>*'))render('keep')}}catch(e){}}
+const KN=()=>XT.kid||(TC&&TC.kid)||'your child';
+const KN0=()=>XT.kid||(TC&&TC.kid)||(IS_AN?'Kiana':'Kids');
 function placeFor(x){try{for(const [re,q] of XT.places)if(re.test(x))return q}catch(e){}return''}
 const mapUrl=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const mapLink=q=>q?`<a class="nav" href="${mapUrl(q)}" target="_blank" rel="noopener noreferrer" aria-label="Open in Google Maps">Map</a>`:'';
@@ -510,18 +553,18 @@ const MRULES=[
  [/check in|check out|hotel|room|resort|front desk|bags|bell desk/,'ok','Ask the hotel to carry the bags and give you a room near the lift or on the ground floor.'],
  [/pack/,'ok','Pack prenatal vitamins, prescriptions, antenatal records, ORS, snacks and sanitiser in your hand bag.'],
  [/nap|rest|sleep|quiet|freshen/,'ok','Good: rest is important. Sleep on your side if comfortable and keep water by the bed.']];
-function momMeal(g){return g==='hav'||g==='neil'||g==='pb'?'Eat hot, freshly cooked food: dal, rice, roti, vegetables. Fish or prawns only if fully cooked, and skip shark, king mackerel, barracuda and raw shellfish. Sealed water only, no ice. Skip cut fruit and street snacks.':'Eat hot, freshly cooked food: idli, dosa, dal, rice, roti. Skip street food, chaat, cut fruit, ice and raw salads. Packaged pasteurised curd and fruit you peel yourself are good. One small tea or coffee at most.'}
+function momMeal(sea){return sea?'Eat hot, freshly cooked food: dal, rice, roti, vegetables. Fish or prawns only if fully cooked, and skip shark, king mackerel, barracuda and raw shellfish. Sealed water only, no ice. Skip cut fruit and street snacks.':'Eat hot, freshly cooked food: idli, dosa, dal, rice, roti. Skip street food, chaat, cut fruit, ice and raw salads. Packaged pasteurised curd and fruit you peel yourself are good. One small tea or coffee at most.'}
 function momNote(it){try{const d=sel!=null?sel:clock().day,s=(it.x||'').toLowerCase();
- if(/breakfast|lunch|dinner|snack|tea\b|meal|food coupon|ice cream|cafe/.test(s)&&!/ask .*packed|packed breakfast/.test(s))return['ok',momMeal(MGRP[d]||'pb')];
+ if(/breakfast|lunch|dinner|snack|tea\b|meal|food coupon|ice cream|cafe/.test(s)&&!/ask .*packed|packed breakfast/.test(s))return['ok',momMeal(TC.sea(d))];
  for(const[r,l,t]of MRULES)if(r.test(s))return[l,typeof t==='function'?t(it):t];
  return['ok','Go at your pace, sit when tired and keep water handy.']}catch(e){return null}}
 const MSIS={10:'Be mummy’s helper: carry her water bottle and find her a nice seat',11:'Hold mummy’s hand at the splash zone and say slow and steady',12:'Remind mummy to sip water every time the plane goes ding',13:'Be the captain’s helper: tell mummy when it is time for water and a rest',14:'Collect 3 shells for the baby’s treasure box',15:'Teach the baby the names of 5 fish',16:'Find a heart-shaped shell for mummy',17:'Draw a sand picture for the baby',18:'Whisper good morning to the sun for mummy and the baby',19:'Pick a tiny souvenir for the baby',20:'Tell the clouds we are bringing home a brand new adventure'};
 const MAGIC={n:'Family Magic',e:'✨',t:'Kiana and her baby sibling, one magical journey',bg:'#FBF3FF',g:'linear-gradient(180deg,#EBD9FF 0,#FFEAF5 38%,#FFF6DD 100%)',card:'#FFFFFF',ink:'#2B1B45',soft:'#665583',line:'#E5D5F4',ac:'#7B2FC0',bar:'#3A1F66',m:[72,150,'sine',[0,4,7,12,16,19,24,19,16,12,7,4]]};
 const TH=Object.assign({},KT,MT,{magic:MAGIC});
 const isMg=k=>k==='magic'||/^c\d+$/.test(k||'');
-for(let d=10;d<=20;d++){try{const K=KT[KDAY[d]||'ice'],M=MT[MDAY[d]||'m_bunny'],B=K.dark?K:M.dark?M:K;
- TH['c'+d]=Object.assign({},B,{n:K.n+' × '+M.n,e:K.e+M.e,t:'Kiana and her baby sibling: '+K.n.toLowerCase()+' meets '+M.n.toLowerCase(),
-  g:(K.dark||M.dark)?B.g:'linear-gradient(165deg,'+K.bg+' 0,'+M.bg+' 58%,#FFF6DD 100%)',m:[K.m[0],K.m[1],K.m[2],K.m[3]],ka:K.ac,ma:M.ac,up:false})}catch(e){}}
+function buildCombos(){for(const dd of DAYS){const d=dd.n;try{const K=KT[TC.kday[d]||'ice'],M=MT[TC.mday[d]||'m_bunny'],B=K.dark?K:M.dark?M:K;
+ TH['c'+d]=Object.assign({},B,{n:K.n+' × '+M.n,e:K.e+M.e,t:(IS_AN?'Kiana and her baby sibling: ':KN0()+' and the baby: ')+K.n.toLowerCase()+' meets '+M.n.toLowerCase(),
+  g:(K.dark||M.dark)?B.g:'linear-gradient(165deg,'+K.bg+' 0,'+M.bg+' 58%,#FFF6DD 100%)',m:[K.m[0],K.m[1],K.m[2],K.m[3]],ka:K.ac,ma:M.ac,up:false})}catch(e){}}}
 
 /* ---- state: modes, sounds, effects ---- */
 const momOn=()=>lsGet('an_mom','0')==='1';
@@ -529,8 +572,8 @@ const anyMode=()=>kidOn()||momOn();
 const flagOn=(k)=>{const v=lsGet(k,null);return v===null?anyMode():v==='1'};
 const sndOn=()=>flagOn('an_ksnd'),fxOn=()=>flagOn('an_kfx');
 function kDay(){return sel!=null?sel:clock().day}
-function kidKey(){return KDAY[kDay()]||'ice'}
-function themeInfo(){const d=kDay(),kk=KDAY[d]||'ice',mk=MDAY[d]||'m_bunny';
+function kidKey(){return TC.kday[kDay()]||'ice'}
+function themeInfo(){const d=kDay(),kk=TC.kday[d]||'ice',mk=TC.mday[d]||'m_bunny';
  if(kidOn()&&momOn()){const c='c'+d,a=TH[c]?c:'magic';return{attr:a,pk:a,kk,mk}}
  if(kidOn())return{attr:kk,pk:kk,kk,mk};
  if(momOn())return{attr:mk,pk:mk,kk,mk};
@@ -584,15 +627,15 @@ function kidApply(){try{const r=document.documentElement,I=themeInfo(),sig=I.att
 function refreshFx(){kidApply.k=undefined;kidApply()}
 function kidCard(d,its,dn){try{const kid=kidOn(),mom=momOn();if(!kid&&!mom)return'';const I=themeInfo(),T=TH[I.attr],tot=its.length,done=its.filter(i=>dn.has(i.id)).length,st=tot?Math.round(5*done/tot):0;
  const stars=`<div class="kst" aria-label="${done} of ${tot} done"><span>${'⭐'.repeat(st)}${'☆'.repeat(5-st)}</span><small>${done} of ${tot} done</small></div>`;
- const care=(MCARE[d.n]||[]).slice(0,2).map(x=>`<li>${esc(x)}</li>`).join('');
+ const care=(TC.mcare[d.n]||[]).slice(0,2).map(x=>`<li>${esc(x)}</li>`).join('');
  const btn=`<button class="btn ghost kgo" data-a="momguide" style="width:100%;margin-top:8px">Mum’s guide: eat, avoid, precautions</button>`;
- if(kid&&mom)return `<div class="kcard kmagic"><div class="kbn"><button class="ke" data-a="kburst" aria-label="Sprinkle magic">${T.e}</button><div><b>${esc(T.n)}</b><small>${esc(T.t)}</small></div></div><div class="kms"><b>Big sister mission</b>${esc(MSIS[d.n]||'Be a gentle helper today')}</div><div class="kms mm"><b>Mum’s care today</b><ul>${care}</ul></div>${stars}${btn}</div>`;
+ if(kid&&mom)return `<div class="kcard kmagic"><div class="kbn"><button class="ke" data-a="kburst" aria-label="Sprinkle magic">${T.e}</button><div><b>${esc(T.n)}</b><small>${esc(T.t)}</small></div></div><div class="kms"><b>Big sister mission</b>${esc(TC.msis[d.n]||'Be a gentle helper today')}</div><div class="kms mm"><b>Mum’s care today</b><ul>${care}</ul></div>${stars}${btn}</div>`;
  if(mom)return `<div class="kcard"><div class="kbn"><span class="ke" aria-hidden="true">${T.e}</span><div><b>${esc(T.n)}</b><small>${esc(T.t)}</small></div></div><div class="kms mm"><b>Mum’s care today</b><ul>${care}</ul></div>${btn}</div>`;
- return `<div class="kcard"><div class="kbn"><span class="ke" aria-hidden="true">${T.e}</span><div><b>${esc(T.n)}</b><small>${esc(T.t)}</small></div></div><div class="kms"><b>Kiana’s mission</b>${esc(KMIS[d.n]||'Have a happy day')}</div>${stars}</div>`}catch(e){return''}}
-function momSheet(n){try{n=n||kDay();const g=MGRP[n]||'pb',sea=g==='hav'||g==='neil'||g==='pb',d=dayOf(n),li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
+ return `<div class="kcard"><div class="kbn"><span class="ke" aria-hidden="true">${T.e}</span><div><b>${esc(T.n)}</b><small>${esc(T.t)}</small></div></div><div class="kms"><b>${esc(KN0())}’s mission</b>${esc(TC.kmis[d.n]||'Have a happy day')}</div>${stars}</div>`}catch(e){return''}}
+function momSheet(n){try{n=n||kDay();const sea=TC.sea(n),d=dayOf(n),li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
  const eat=MEAT.common.concat(sea?MEAT.sea:MEAT.city),avd=MAVD.common.concat(sea?MAVD.sea:MAVD.city);
  openLayer(`<h2>Mum’s guide${d?' · '+esc(dow(d)):''}</h2><p class="route" style="margin:0">General travel guidance for early pregnancy. It is not medical advice. Please confirm the plan with your doctor before you travel.</p>
- <div class="eyebrow" style="margin-top:8px">Today</div><ul class="gtips">${li(MCARE[n]||[])}</ul>
+ <div class="eyebrow" style="margin-top:8px">Today</div><ul class="gtips">${li(TC.mcare[n]||[])}</ul>
  <div class="eyebrow" style="margin-top:10px">Good to eat</div><ul class="gtips">${li(eat)}</ul>
  <div class="eyebrow" style="margin-top:10px">Please avoid</div><ul class="gtips">${li(avd)}</ul>
  <div class="eyebrow" style="margin-top:10px">Precautions on the move</div><ul class="gtips">${li(MPRE)}</ul>
@@ -612,47 +655,47 @@ const SITES={hyd:{n:'Hyderabad',la:17.385,lo:78.487,r:60},khopoli:{n:'Khopoli (I
 const DPLACE={10:['hyd','khopoli'],11:['khopoli','mumbai'],12:['mumbai','pb'],13:['pb','hav'],14:['hav'],15:['hav'],16:['hav'],17:['hav','neil'],18:['neil','pb'],19:['pb'],20:['pb','hyd']};
 const locOn=()=>lsGet('an_locon','1')!=='0';
 const LOC={d:null,busy:false,dis:0};
-try{const o=JSON.parse(lsGet('an_loc','null'));if(o&&typeof o.la==='number'&&typeof o.lo==='number')LOC.d=o}catch(e){}
+function locLoad(){try{const o=JSON.parse(lsGet(LK('loc'),'null'));if(o&&typeof o.la==='number'&&typeof o.lo==='number')LOC.d=o}catch(e){}}
 function hav(a,b,c,d){const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
-function locSite(o){if(!o)return null;let best=null;for(const k in SITES){const S=SITES[k],d=hav(o.la,o.lo,S.la,S.lo);if(d<=S.r&&(!best||d<best.d))best={k,d}}return best}
-function locNearest(o){let best=null;for(const k in SITES){const S=SITES[k],d=hav(o.la,o.lo,S.la,S.lo);if(!best||d<best.d)best={k,d}}return best}
-function locFix(){if(LOC.busy||!locOn()||!navigator.geolocation)return;if(LOC.d&&Date.now()-LOC.d.t<5*60e3)return;LOC.busy=true;
+function locSite(o){if(!o)return null;let best=null;const SITES=TC.sites;for(const k in SITES){const S=SITES[k],d=hav(o.la,o.lo,S.la,S.lo);if(d<=S.r&&(!best||d<best.d))best={k,d}}return best}
+function locNearest(o){let best=null;const SITES=TC.sites;for(const k in SITES){const S=SITES[k],d=hav(o.la,o.lo,S.la,S.lo);if(!best||d<best.d)best={k,d}}return best}
+function locFix(){if(!TC||RO||LOC.busy||!locOn()||!navigator.geolocation)return;if(LOC.d&&Date.now()-LOC.d.t<5*60e3)return;LOC.busy=true;
  let done=false;const fin=()=>{LOC.busy=false;done=true};
  try{navigator.geolocation.getCurrentPosition(p=>{if(done)return;fin();try{const o={la:+p.coords.latitude.toFixed(4),lo:+p.coords.longitude.toFixed(4),ac:Math.round(p.coords.accuracy||0),t:Date.now()};
-   if(!isFinite(o.la)||!isFinite(o.lo))return;const was=locSig();LOC.d=o;lsSet('an_loc',JSON.stringify(o));if(locSig()!==was&&tab==='today'&&!document.querySelector('.ov'))render('keep')}catch(e){}},
+   if(!isFinite(o.la)||!isFinite(o.lo))return;const was=locSig();LOC.d=o;lsSet(LK('loc'),JSON.stringify(o));if(locSig()!==was&&tab==='today'&&!document.querySelector('.ov'))render('keep')}catch(e){}},
   e=>{fin();if(e&&e.code===1)LOC.dis=1},{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
   setTimeout(()=>{if(!done)fin()},12000)}catch(e){LOC.busy=false}}
 function locSig(){try{const o=LOC.d,c=clock();if(!o)return'';const s=locSite(o);return(s?s.k:'x')+'|'+(c.day)}catch(e){return''}}
-function locCard(n){try{if(!locOn())return'';const o=LOC.d,c=clock();
+function locCard(n){try{if(!locOn()||RO)return'';const o=LOC.d,c=clock(),SITES=TC.sites,DPLACE=TC.dplace;
  if(!o)return LOC.dis?'<div class="card loc"><div class="eyebrow">Location</div><p class="route" style="margin:2px 0 0">Location is off for this app, so the day is picked from the date. You can allow it in the iPhone Settings, Privacy, Location Services, Safari Websites.</p></div>':'';
  const st=locSite(o),age=Math.round((Date.now()-o.t)/60000),old=age>180?` · last fix ${age>=1440?Math.round(age/1440)+' d':Math.round(age/60)+' h'} ago`:'';
  const exp=DPLACE[n]||[];
  if(!st){const nr=locNearest(o);return `<div class="card loc"><div class="eyebrow">📍 On the move${esc(old)}</div><p class="route" style="margin:2px 0 0">${Math.round(nr.d)<2000?'About '+Math.round(nr.d)+' km from '+esc(SITES[nr.k].n)+'.':'You are far from the trip route.'} Today’s plan: ${esc(exp.map(k=>SITES[k].n).join(' → '))}.</p></div>`}
  if(exp.includes(st.k))return `<div class="card loc ok"><div class="eyebrow">📍 ${esc(SITES[st.k].n)} · matches today’s plan${esc(old)}</div></div>`;
  const cand=DAYS.map(d=>d.n).filter(d=>(DPLACE[d]||[]).includes(st.k)).sort((a,b)=>Math.abs(a-n)-Math.abs(b-n)).slice(0,2);
- return `<div class="card loc warn"><div class="eyebrow">📍 You are in ${esc(SITES[st.k].n)}${esc(old)}</div><p class="route" style="margin:2px 0 6px">Day ${n} of the plan is ${esc(exp.map(k=>SITES[k].n).join(' → '))}. Plans change. Want the plan for where you are?</p><div class="tarow">${cand.map(d=>`<button class="btn ghost" data-go="${d}">Show ${esc(dow(dayOf(d)))}</button>`).join('')}</div></div>`}catch(e){return''}}
+ return `<div class="card loc warn"><div class="eyebrow">📍 You are in ${esc(SITES[st.k].n)}${esc(old)}</div><p class="route" style="margin:2px 0 6px">Day ${IS_AN?n:dIdx(n)+1} of the plan is ${esc(exp.map(k=>SITES[k].n).join(' → '))}. Plans change. Want the plan for where you are?</p><div class="tarow">${cand.map(d=>`<button class="btn ghost" data-go="${d}">Show ${esc(dow(dayOf(d)))}</button>`).join('')}</div></div>`}catch(e){return''}}
 /* sunrise and sunset (offline maths), IST */
-function sunTimes(lat,lon,y,mo,d){const J=Date.UTC(y,mo,d,12)/864e5+2440587.5,n=Math.ceil(J-2451545+0.0008),rad=Math.PI/180;
+function sunTimes(lat,lon,y,mo,d,tzm){const TZM=(tzm==null?330:tzm)*60000;const J=Date.UTC(y,mo,d,12)/864e5+2440587.5,n=Math.ceil(J-2451545+0.0008),rad=Math.PI/180;
  const Js=n-lon/360,M=(357.5291+0.98560028*Js)%360,C=1.9148*Math.sin(M*rad)+0.02*Math.sin(2*M*rad)+0.0003*Math.sin(3*M*rad),L=(M+C+180+102.9372)%360;
  const Jt=2451545+Js+0.0053*Math.sin(M*rad)-0.0069*Math.sin(2*L*rad),dec=Math.asin(Math.sin(L*rad)*Math.sin(23.44*rad));
  const w=Math.acos((Math.sin(-0.833*rad)-Math.sin(lat*rad)*Math.sin(dec))/(Math.cos(lat*rad)*Math.cos(dec)))/rad;
- const toM=j=>Math.round((((j-2440587.5)*864e5+19800000)%864e5)/6e4);return[toM(Jt-w/360),toM(Jt+w/360)]}
+ const toM=j=>Math.round(((((j-2440587.5)*864e5+TZM)%864e5)+864e5)%864e5/6e4);return[toM(Jt-w/360),toM(Jt+w/360)]}
 const dayLoc=n=>n<=11?[19.07,72.88]:[11.62,92.73];
 /* weather (online when possible, last forecast kept for offline) */
 const WX={d:null,busy:false};
-try{const o=JSON.parse(lsGet('an_wx','null'));if(o&&o.mum&&o.pb)WX.d=o}catch(e){}
+function wxLoad(){try{const o=JSON.parse(lsGet(LK('wx'),'null'));if(o&&TC.wxReq.every(k=>o[k]))WX.d=o}catch(e){}}
 function wxName(c){return c===0?'Clear':c<=2?'Mostly sunny':c===3?'Cloudy':c<=48?'Foggy':c<=57?'Drizzle':c<=67?'Rain':c<=77?'Snow':c<=82?'Showers':'Thunderstorms'}
 const WX_TTL=15*60e3,TD_TTL=60*60e3,WX_PLACES={mum:[19.07,72.88],pb:[11.62,92.73],hav:[11.98,92.98],neil:[11.83,93.05]};
-const wxKey=n=>n<=11?'mum':(n>=13&&n<=16)?'hav':n===17?'neil':'pb';
-async function wxFetch(force){if(WX.busy||!navigator.onLine)return false;const age=WX.d?Date.now()-(WX.d.t||0):1e12;if(!force&&age<WX_TTL)return false;if(!force&&WX.fail&&Date.now()-WX.fail<120e3)return false;WX.busy=true;let ok=false;
- try{const g=async(lat,lon)=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FKolkata&forecast_days=16',{signal:ac.signal,cache:'no-store'});if(!r.ok)throw new Error('wx');const j=await r.json();if(!j||!j.daily||!Array.isArray(j.daily.time))throw new Error('wx shape');return j}finally{clearTimeout(to)}};
-  const ks=Object.keys(WX_PLACES),res=await Promise.all(ks.map(k=>g(WX_PLACES[k][0],WX_PLACES[k][1]).catch(()=>null)));
+const wxKeyA=n=>n<=11?'mum':(n>=13&&n<=16)?'hav':n===17?'neil':'pb';
+async function wxFetch(force){if(!TC||RO||WX.busy||!navigator.onLine)return false;const age=WX.d?Date.now()-(WX.d.t||0):1e12;if(!force&&age<WX_TTL)return false;if(!force&&WX.fail&&Date.now()-WX.fail<120e3)return false;WX.busy=true;let ok=false;
+ try{const g=async(lat,lon)=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone='+encodeURIComponent(TC.tzId)+'&forecast_days=16',{signal:ac.signal,cache:'no-store'});if(!r.ok)throw new Error('wx');const j=await r.json();if(!j||!j.daily||!Array.isArray(j.daily.time))throw new Error('wx shape');return j}finally{clearTimeout(to)}};
+  const WP=TC.wx,ks=Object.keys(WP),res=await Promise.all(ks.map(k=>g(WP[k][0],WP[k][1]).catch(()=>null)));
   const pick=j=>{const o={};j.daily.time.forEach((dt,i)=>{o[dt]=[j.daily.weathercode[i],Math.round(j.daily.temperature_2m_max[i]),Math.round(j.daily.temperature_2m_min[i]),j.daily.precipitation_probability_max[i]]});return o};
   const d={t:Date.now(),cur:{}};ks.forEach((k,i)=>{const j=res[i];if(j){try{d[k]=pick(j)}catch(e){}if(j.current&&typeof j.current.temperature_2m==='number')d.cur[k]=[Math.round(j.current.temperature_2m),j.current.weather_code,Math.round(j.current.wind_speed_10m||0),j.current.precipitation||0]}else if(WX.d&&WX.d[k]){d[k]=WX.d[k];if(WX.d.cur&&WX.d.cur[k])d.cur[k]=WX.d.cur[k]}});
-  if(res.some(Boolean)&&d.mum&&d.pb){WX.d=d;lsSet('an_wx',JSON.stringify(d));WX.fail=0;ok=true;paintInfo()}else WX.fail=Date.now()}catch(e){WX.fail=Date.now()}WX.busy=false;return ok}
+  if(res.some(Boolean)&&TC.wxReq.every(k=>d[k])){WX.d=d;lsSet(LK('wx'),JSON.stringify(d));WX.fail=0;ok=true;paintInfo()}else WX.fail=Date.now()}catch(e){WX.fail=Date.now()}WX.busy=false;return ok}
 /* tides: Open-Meteo marine sea level (about 8 km grid, so approximate). Hourly values are refined to the minute. */
 const TD={d:null,busy:false};
-try{const o=JSON.parse(lsGet('an_td','null'));if(o&&o.mum&&o.pb)TD.d=o}catch(e){}
+function tdLoad(){try{const o=JSON.parse(lsGet(LK('td'),'null'));if(o&&o.t&&Object.keys(TC.tide).every(k=>o[k]))TD.d=o}catch(e){}}
 function tideExtremes(times,vals){const raw=[];
  for(let i=1;i<vals.length-1;i++){const a=vals[i-1],b=vals[i],c=vals[i+1];if([a,b,c].some(x=>typeof x!=='number'||!isFinite(x)))continue;
   const hi=b>a&&b>=c,lo=b<a&&b<=c;if(!hi&&!lo)continue;const den=a-2*b+c,off=den!==0?0.5*(a-c)/den:0,o=Math.max(-.5,Math.min(.5,off));
@@ -660,25 +703,25 @@ function tideExtremes(times,vals){const raw=[];
  const f=[];for(const e of raw){const p=f[f.length-1];if(p&&p.k===e.k){if((e.k==='H'&&e.val>p.val)||(e.k==='L'&&e.val<p.val))f[f.length-1]=e}else f.push(e)}
  const out={};for(const e of f){const day=new Date(e.m*60000).toISOString().slice(0,10);const mm=((Math.round(e.m)%1440)+1440)%1440;(out[day]=out[day]||[]).push([e.k,mm,Math.round(e.val*100)/100])}
  return out}
-async function tdFetch(force){if(TD.busy||!navigator.onLine)return false;if(!force&&TD.d&&Date.now()-(TD.d.t||0)<TD_TTL)return false;if(!force&&TD.fail&&Date.now()-TD.fail<120e3)return false;TD.busy=true;let ok=false;
- try{const g=async(lat,lon)=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);try{const r=await fetch('https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&hourly=sea_level_height_msl&timezone=Asia%2FKolkata&start_date=2026-10-09&end_date=2026-10-21',{signal:ac.signal,cache:'no-store'});if(!r.ok)throw new Error('td');const j=await r.json();if(!j||!j.hourly||!Array.isArray(j.hourly.time)||!Array.isArray(j.hourly.sea_level_height_msl)||j.hourly.time.length<48)throw new Error('td shape');return tideExtremes(j.hourly.time,j.hourly.sea_level_height_msl)}finally{clearTimeout(to)}};
-  const [m,p]=await Promise.all([g(19.07,72.88),g(11.62,92.73)]);
-  if(!Object.keys(m).length||!Object.keys(p).length)throw new Error('td empty');
-  TD.d={t:Date.now(),mum:m,pb:p};lsSet('an_td',JSON.stringify(TD.d));TD.fail=0;ok=true;paintInfo()}catch(e){TD.fail=Date.now()}TD.busy=false;return ok}
-function tidePills(n){try{const t=TD.d&&TD.d[n<=11?'mum':'pb']&&TD.d[n<=11?'mum':'pb']['2026-10-'+String(n).padStart(2,'0')];
+async function tdFetch(force){if(!TC||RO||!Object.keys(TC.tide).length||TD.busy||!navigator.onLine)return false;if(!force&&TD.d&&Date.now()-(TD.d.t||0)<TD_TTL)return false;if(!force&&TD.fail&&Date.now()-TD.fail<120e3)return false;TD.busy=true;let ok=false;
+ try{const g=async(lat,lon)=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);try{const r=await fetch('https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&hourly=sea_level_height_msl&timezone='+encodeURIComponent(TC.tzId)+'&start_date='+TC.tideFrom+'&end_date='+TC.tideTo,{signal:ac.signal,cache:'no-store'});if(!r.ok)throw new Error('td');const j=await r.json();if(!j||!j.hourly||!Array.isArray(j.hourly.time)||!Array.isArray(j.hourly.sea_level_height_msl)||j.hourly.time.length<48)throw new Error('td shape');return tideExtremes(j.hourly.time,j.hourly.sea_level_height_msl)}finally{clearTimeout(to)}};
+  const tk=Object.keys(TC.tide),rr=await Promise.all(tk.map(k=>g(TC.tide[k][0],TC.tide[k][1])));
+  if(rr.some(x=>!Object.keys(x).length))throw new Error('td empty');
+  const nd={t:Date.now()};tk.forEach((k,i)=>nd[k]=rr[i]);TD.d=nd;lsSet(LK('td'),JSON.stringify(TD.d));TD.fail=0;ok=true;paintInfo()}catch(e){TD.fail=Date.now()}TD.busy=false;return ok}
+function tidePills(n){try{const tk=TC.tideKey(n);if(!tk)return '';const t=TD.d&&TD.d[tk]&&TD.d[tk][TC.iso[n]];
  if(!t||!t.length)return '<span class="pill muted">Tides appear when online</span>';
  const H=t.filter(x=>x[0]==='H').map(x=>hm(x[1])),L=t.filter(x=>x[0]==='L').map(x=>hm(x[1]));
  let h=(H.length?`<span class="pill sky">High tide ~${H.join(' · ')}</span>`:'')+(L.length?`<span class="pill mint">Low tide ~${L.join(' · ')}</span>`:'');
  const c=clock();if(c.live&&c.day===n){const nx=t.find(x=>x[1]>c.m);if(nx){const d=nx[1]-c.m,w=d>=60?Math.floor(d/60)+'h '+(d%60)+'m':d+'m';h+=`<span class="pill peach">${nx[0]==='H'?'Rising, high':'Falling, low'} in ${w}</span>`}}
  return h}catch(e){return ''}}
-function paintInfo(){try{const el=$('dinfo');if(!el)return;const n=sel,loc=dayLoc(n),[sr,ss]=sunTimes(loc[0],loc[1],2026,9,n);
+function paintInfo(){try{const el=$('dinfo');if(!el)return;const n=sel,loc=TC.sunLoc(n),pd=isoP(TC.iso[n]),[sr,ss]=sunTimes(loc[0],loc[1],pd.y,pd.mo,pd.d,TC.tz);
  let h=`<span class="pill butter">Sunrise ${hm(sr)}</span><span class="pill peach">Sunset ${hm(ss)}</span>`;
- const wk=wxKey(n),wd=WX.d&&(WX.d[wk]||WX.d[n<=11?'mum':'pb']),w=wd&&wd['2026-10-'+n],cu=WX.d&&WX.d.cur&&WX.d.cur[wk],cc=clock();
- if(!w)h+=`<span class="pill muted">Forecast appears when online</span>`;
+ const wk=TC.wxKey(n),wd=WX.d&&(WX.d[wk]||WX.d[TC.wxFall(n)]),w=wd&&wd[TC.iso[n]],cu=WX.d&&WX.d.cur&&WX.d.cur[wk],cc=clock();
+ if(!w&&!RO)h+=`<span class="pill muted">Forecast appears when online</span>`;
  if(w&&cu&&cc.live&&cc.day===n&&Date.now()-(WX.d.t||0)<6*3600e3)h+=`<span class="pill peach">Now ${cu[0]}°C ${wxName(cu[1])}${cu[2]?' · wind '+cu[2]+' km/h':''}</span>`;
  if(w)h+=`<span class="pill sky">${wxName(w[0])} ${w[2]}° to ${w[1]}°C${w[3]!=null?' · rain '+w[3]+'%':''}</span>`;
  h+=tidePills(n);
- if(WX.d&&WX.d.t){const ts=WX.d.t,td=new Date(ts+19800000),same=td.getUTCDate()===ist().d&&td.getUTCMonth()===ist().mo;h+=`<button class="pill muted wxr" data-a="wxrefresh" aria-label="Refresh weather and tides">↻ Updated ${same?'':td.getUTCDate()+' Oct '}${hmI(ts)}</button>`}
+ if(WX.d&&WX.d.t&&!RO){const ts=WX.d.t,td=new Date(ts+TZ()),same=td.getUTCDate()===ist().d&&td.getUTCMonth()===ist().mo;h+=`<button class="pill muted wxr" data-a="wxrefresh" aria-label="Refresh weather and tides">↻ Updated ${same?'':td.getUTCDate()+' '+MON[td.getUTCMonth()]+' '}${hmI(ts)}</button>`}
  el.innerHTML=h||''}catch(e){}}
 /* leave-now countdown */
 const CRIT=/ferry|makruzz|nautika|flight|indigo|boarding|bag drop|jetty|check out|leave|cab (to|from)|light & sound|report at|at the .* counter/i;
@@ -688,36 +731,37 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='build 13 Oct 2026 J';
+const BUILD='My Trips · build 14 Dec 2026 A';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
- const no=m[1].replace(/\s+/,' ').toUpperCase(),digits=no.replace(/^6E\s*/,'');const dm=(+t[1])*60+(+t[2]);const dep=Date.UTC(2026,9,d.n,+t[1],+t[2])-19800000;
+ const no=m[1].replace(/\s+/,' ').toUpperCase(),digits=no.replace(/^6E\s*/,'');const dm=(+t[1])*60+(+t[2]);const dep=tripUTC(d.n,+t[1],+t[2]);
  const rx=new RegExp('6E\\s*'+digits+'\\b','i'),bk=BOOK.find(b=>rx.test(JSON.stringify(b)));
  const reachIt=its.find(x=>hmn(x.t)>=0&&hmn(x.t)<dm&&hmn(x.t)>=dm-420&&/reach|arrive|bag drop|check-in/i.test(x.x)&&!/cab|wake/i.test(x.x));
  const cabIt=its.find(x=>hmn(x.t)>=0&&hmn(x.t)<dm&&/cab/i.test(x.x));
- const base=Date.UTC(2026,9,d.n,0,0)-19800000;
+ const base=tripUTC(d.n,0,0);
  out.push({day:d.n,no,from:m[2].trim(),time:it.t,dep,ref:bk&&bk.ref||'',title:bk&&bk.t||'',docs:bk&&bk.docs||[],pol:bk&&bk.pol||'',reach:reachIt?{t:reachIt.t,at:base+hmn(reachIt.t)*60000}:null,leave:cabIt?{t:cabIt.t,at:base+hmn(cabIt.t)*60000}:null})}}}catch(e){}return out}
-function ferriesAll(){const out=[];try{for(const b of BOOK){if(b.k!=='Ferry')continue;const dm=/(\d{1,2})\s+Oct/.exec(b.w||''),tm=/(\d{1,2}):(\d{2})/.exec(b.w||'');if(!dm||!tm)continue;
- const day=+dm[1],dep=Date.UTC(2026,9,day,+tm[1],+tm[2])-19800000;const rp=/Report\s+(\d+)\s*(hours?|hrs?|min)/i.exec(b.pol||'');const cl=/closes\s+(\d+)\s*min/i.exec(b.pol||'');const seats=/seats\s+([^·]+)/i.exec(b.w||'');
+function wDay(w){const m=/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.exec(w||'');if(!m)return null;const mo=MON.indexOf(m[2]),d=+m[1];const hit=DAYS.find(x=>{const p=isoP(TC.iso[x.n]);return p&&p.mo===mo&&p.d===d});return hit?hit.n:null}
+function ferriesAll(){const out=[];try{for(const b of BOOK){if(b.k!=='Ferry')continue;const day=wDay(b.w),tm=/(\d{1,2}):(\d{2})/.exec(b.w||'');if(day==null||!tm)continue;
+ const dep=tripUTC(day,+tm[1],+tm[2]);const rp=/Report\s+(\d+)\s*(hours?|hrs?|min)/i.exec(b.pol||'');const cl=/closes\s+(\d+)\s*min/i.exec(b.pol||'');const seats=/seats\s+([^·]+)/i.exec(b.w||'');
  const off=rp?(/min/i.test(rp[2])?+rp[1]:(+rp[1])*60):0;
  out.push({day,t:b.t,time:tm[1].padStart(2,'0')+':'+tm[2],dep,report:off?dep-off*60000:0,close:cl?dep-(+cl[1])*60000:0,seats:seats?seats[1].trim():'',docs:b.docs||[],pol:b.pol||''})}}catch(e){}return out}
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+'d ':'')+(h?h+'h ':'')+(!d?mi+'m':'')};
 function ciState(f,now){const o=f.dep-48*3600e3,c=f.dep-60*60e3;if(now>=f.dep)return['Departed','muted'];if(now>=c)return['Web check-in closed. Use the airport counter','rose'];if(now>=o)return['Web check-in is open. Closes in '+dur(c-now),'mint'];return['Web check-in opens in '+dur(o-now),'butter']}
-const hmI=ms=>{const m=(((Math.floor((ms+19800000)/60000))%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-function clList(key,items){let ck={};try{ck=JSON.parse(localStorage.getItem('an_cl'+key)||'{}')}catch(e){}return items.map((x,i)=>`<label class="pk"><input type="checkbox" data-cl="${esc(key)}" data-i="${i}" ${ck[i]?'checked':''}><span>${esc(x)}</span></label>`).join('')}
+const hmI=ms=>{const m=(((Math.floor((ms+TZ())/60000))%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function clList(key,items){let ck={};try{ck=JSON.parse(localStorage.getItem(LK('cl')+key)||'{}')}catch(e){}return items.map((x,i)=>`<label class="pk"><input type="checkbox" data-cl="${esc(key)}" data-i="${i}" ${ck[i]?'checked':''}><span>${esc(x)}</span></label>`).join('')}
 const docBtns=ids=>{const ds=(ids||[]).map(i=>DOCS.find(x=>x.id===i)).filter(Boolean);return ds.map((d,n)=>{const p=d.title.includes(':')?d.title.split(':')[0].trim():d.title;const dup=ds.filter(x=>(x.title.split(':')[0].trim())===p).length>1;return `<button class="btn ghost" data-doc="${esc(d.id)}">Open ${esc(p.replace(/\s*\(.*$/,'').slice(0,30))}${dup?' ('+(n+1)+')':''}</button>`}).join('')};
 function checkinSheet(){const L=flightsAll(),F=ferriesAll(),now=Date.now();
- const cards=L.map(f=>{const [st,cl]=ciState(f,now);const dt=new Date(f.dep+19800000);
+ const cards=L.map(f=>{const [st,cl]=ciState(f,now);const dt=new Date(f.dep+TZ());
   const bag=/(\d+)\s*kg/i.exec(f.pol||'');const key='f'+f.day+f.no.replace(/\s/g,'');
   const chk=['Photo ID for every adult. For '+KN()+', carry any ID proof you have (Aadhaar or birth certificate)','Boarding pass saved offline (screenshot or PDF)','Bags within '+(bag?bag[1]+' kg':'the printed limit')+' per person','Power bank, lighters and spare batteries in hand luggage only','Medicines and '+KN()+"'s snacks in hand luggage"];
-  return `<div class="card" style="display:grid;gap:8px"><div><b>${esc(f.no)}</b> · ${esc(f.from)}<br><small>${dt.getUTCDate()} Oct, departs ${esc(f.time)}</small></div><span class="pill ${cl}" style="justify-self:start">${esc(st)}</span>
+  return `<div class="card" style="display:grid;gap:8px"><div><b>${esc(f.no)}</b> · ${esc(f.from)}<br><small>${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}, departs ${esc(f.time)}</small></div><span class="pill ${cl}" style="justify-self:start">${esc(st)}</span>
   ${f.reach?`<div class="kv"><span class="k">Reach airport</span><b>${esc(f.reach.t)}</b><small>${f.reach.at>now?'in '+dur(f.reach.at-now):'time has passed'}</small></div>`:''}${f.leave?`<div class="kv"><span class="k">Leave home</span><b>${esc(f.leave.t)}</b><small>${f.leave.at>now?'in '+dur(f.leave.at-now):'time has passed'}</small></div>`:''}
   <a class="btn" href="${IGO_URL}" target="_blank" rel="noopener noreferrer">IndiGo web check-in</a>${f.ref?`<button class="btn ghost" data-cp="${esc(f.ref)}">Copy booking reference ${esc(f.ref)}</button>`:''}${docBtns(f.docs)}
   <div class="eyebrow">Before you leave</div>${clList(key,chk)}</div>`}).join('')||'<div class="card empty">No IndiGo flights found.</div>';
- const fcards=F.map(f=>{const dt=new Date(f.dep+19800000);const key='b'+f.day+f.time;const chk=['Printed photo ID for every traveller (needed for the ferry)',f.seats?'Ferry ticket. Seats '+f.seats:'Ferry ticket','Bags within the weight limit on the ticket','Motion-sickness tablets before boarding',KN()+': jacket and snack for the cabin'];
+ const fcards=F.map(f=>{const dt=new Date(f.dep+TZ());const key='b'+f.day+f.time;const chk=['Printed photo ID for every traveller (needed for the ferry)',f.seats?'Ferry ticket. Seats '+f.seats:'Ferry ticket','Bags within the weight limit on the ticket','Motion-sickness tablets before boarding',KN()+': jacket and snack for the cabin'];
   let st='',cl='butter';if(now>=f.dep){st='Departed';cl='muted'}else if(f.close&&now>=f.close){st='Check-in closed';cl='rose'}else if(f.report&&now>=f.report){st='Report now';cl='mint'}else if(f.report){st='Report in '+dur(f.report-now);cl='butter'}else st='Departs in '+dur(f.dep-now);
-  return `<div class="card" style="display:grid;gap:8px"><div><b>${esc(f.t)}</b><br><small>${dt.getUTCDate()} Oct, departs ${esc(f.time)}</small></div><span class="pill ${cl}" style="justify-self:start">${esc(st)}</span>
+  return `<div class="card" style="display:grid;gap:8px"><div><b>${esc(f.t)}</b><br><small>${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}, departs ${esc(f.time)}</small></div><span class="pill ${cl}" style="justify-self:start">${esc(st)}</span>
   ${f.report?`<div class="kv"><span class="k">Report by</span><b>${hmI(f.report)}</b></div>`:''}${f.close?`<div class="kv"><span class="k">Check-in closes</span><b>${hmI(f.close)}</b></div>`:''}${docBtns(f.docs)}<div class="eyebrow">Before you leave</div>${clList(key,chk)}</div>`}).join('');
  openLayer(`<h2>Travel check-in</h2><p class="route" style="margin:0">Flights: web check-in is free, opens 48 hours before departure and closes 60 minutes before for domestic flights. Confirm on your ticket.</p>${cards}
  ${fcards?'<div class="eyebrow" style="margin-top:6px">Ferries</div>'+fcards:''}
@@ -727,16 +771,16 @@ function checkinSheet(){const L=flightsAll(),F=ferriesAll(),now=Date.now();
  <p class="route" style="margin:0">A web page cannot launch another app directly. If Digi Yatra is installed, that page shows an Open button. Digi Yatra is listed at Hyderabad, Mumbai and Port Blair airports; check at the airport as lists change.</p>
  <div class="row"><button class="btn plain" data-a="close">Close</button></div>`)}
 /* user-added booking documents (PDF or photo). Stored like photos, so they sync between phones when small enough. */
-const udLocal=()=>{try{return JSON.parse(lsGet('an_udl','[]'))}catch(e){return[]}};
+const udLocal=()=>{try{return JSON.parse(lsGet(LK('udl'),'[]'))}catch(e){return[]}};
 const udIds=()=>Object.keys(phMem).filter(k=>k.startsWith('ud-')).sort();
 const udName=u=>{const m=/^data:[^;,]+;name=([^;,]*)[;,]/.exec(u||'');try{return m?decodeURIComponent(m[1]):'Document'}catch(e){return 'Document'}};
 const udIsPdf=u=>/^data:application\/pdf/i.test(u||'');
-function myDocs(){try{const ids=udIds();return `<div class="card" style="margin:0 0 12px"><div class="eyebrow" style="margin-bottom:8px">My added documents</div>${ids.length?ids.map(i=>{const u=getPh(i);return `<button class="drow" data-ud="${esc(i)}"><span>${esc(udName(u))}</span><small>${udIsPdf(u)?'PDF':'Photo'}${udLocal().includes(i)?' · this phone only':''}</small></button>`}).join(''):'<p class="route" style="margin:0 0 8px">Add tickets, vouchers or IDs as a PDF or photo.</p>'}<button class="btn ghost" data-a="addud" style="width:100%;margin-top:8px">+ Add a document</button></div>`}catch(e){return ''}}
+function myDocs(){try{const ids=udIds();return `<div class="card" style="margin:0 0 12px"><div class="eyebrow" style="margin-bottom:8px">My added documents</div>${ids.length?ids.map(i=>{const u=getPh(i);return `<button class="drow" data-ud="${esc(i)}"><span>${esc(udName(u))}</span><small>${udIsPdf(u)?'PDF':'Photo'}${udLocal().includes(i)?' · this phone only':''}</small></button>`}).join(''):'<p class="route" style="margin:0 0 8px">Add tickets, vouchers or IDs as a PDF or photo.</p>'}${RO?'':'<button class="btn ghost" data-a="addud" style="width:100%;margin-top:8px">+ Add a document</button>'}</div>`}catch(e){return ''}}
 const isGenericName=b=>{const r=String(b||'').toLowerCase().replace(/[\d\s._:()\-]+/g,' ').replace(/\bat\b/g,' ').trim();return r===''||/^(img|image|photo|pxl|dsc|dscn|screenshot|screen shot|scan|document|doc|whatsapp image|whatsapp|file|download|untitled|received|copy)( (am|pm|image|img))*$/.test(r)};
 function cleanName(t){return String(t||'').replace(/\s+/g,' ').replace(/[;,]/g,' ').replace(/[^\p{L}\p{N} .&()'’\-:#\/]/gu,'').trim().slice(0,60)}
 async function autoName(url,fname){
  const base=cleanName(String(fname||'').replace(/\.[^.]+$/,'').replace(/[_]+/g,' '));
- const stamp=()=>{const n=new Date(Date.now()+19800000);return n.getUTCDate()+' Oct '+String(n.getUTCHours()).padStart(2,'0')+':'+String(n.getUTCMinutes()).padStart(2,'0')};
+ const stamp=()=>{const n=new Date(Date.now()+TZ());return n.getUTCDate()+' '+MON[n.getUTCMonth()]+' '+String(n.getUTCHours()).padStart(2,'0')+':'+String(n.getUTCMinutes()).padStart(2,'0')};
  if(udIsPdf(url)&&window.pdfjsLib){
   try{const task=(async()=>{const b64=url.slice(url.indexOf(',')+1),bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;let text='',title='';
@@ -768,7 +812,7 @@ async function renameUdGo(id){const u=getPh(id),inp=$('udn');if(!u||!inp)return;
 function pickUserDoc(){const pk=document.createElement('input');pk.type='file';pk.accept='application/pdf,image/*';pk.style.display='none';document.body.appendChild(pk);
  const done=()=>{setTimeout(()=>pk.remove(),500)};
  pk.onchange=()=>{const f=pk.files&&pk.files[0];if(!f){done();return}const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);const nm=encodeURIComponent((f.name||'Document').replace(/\.[^.]+$/,'').slice(0,60));
-  const add=async(url,share,hi)=>{const id='ud-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);let nm2=nm;try{const an=await autoName(url,f.name||'');if(an)nm2=encodeURIComponent(an)}catch(e){}url=url.replace(/^(data:[^;,]+)(;base64,)/,'$1;name='+nm2+'$2');if(hi)await setPh('hi-'+id,hi.replace(/^(data:[^;,]+)(;base64,)/,'$1;name='+nm2+'$2'));await setPh(id,url);if(share)queueSet('photos/'+id,{img:url,by:DEV(),at:Date.now()});else lsSet('an_udl',JSON.stringify(udLocal().concat([id])));render('keep');toast((share?'Saved and shared as ':'Saved on this phone only as ')+'“'+decodeURIComponent(nm2)+'”. Open it and tap Rename to change.')};
+  const add=async(url,share,hi)=>{const id='ud-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);let nm2=nm;try{const an=await autoName(url,f.name||'');if(an)nm2=encodeURIComponent(an)}catch(e){}url=url.replace(/^(data:[^;,]+)(;base64,)/,'$1;name='+nm2+'$2');if(hi)await setPh('hi-'+id,hi.replace(/^(data:[^;,]+)(;base64,)/,'$1;name='+nm2+'$2'));await setPh(id,url);if(share)queueSet('photos/'+id,{img:url,by:DEV(),at:Date.now()});else lsSet(LK('udl'),JSON.stringify(udLocal().concat([id])));render('keep');toast((share?'Saved and shared as ':'Saved on this phone only as ')+'“'+decodeURIComponent(nm2)+'”. Open it and tap Rename to change.')};
   const r=new FileReader();r.onerror=()=>{toast('Could not read that file');done()};
   if(isPdf){if(f.size>10e6){toast('That PDF is over 10 MB. Please pick a smaller one.');done();return}
    r.onload=()=>{let url=String(r.result||'');if(!url.startsWith('data:application/pdf'))url=url.replace(/^data:[^;,]*/,'data:application/pdf');add(url,url.length<=640000).catch(()=>toast('Could not save that file'));done()};r.readAsDataURL(f)}
@@ -778,7 +822,7 @@ function pickUserDoc(){const pk=document.createElement('input');pk.type='file';p
     try{await add(url,url.length<=640000,hi)}catch(e){toast('Could not save that file')}done()};im.src=r.result};r.readAsDataURL(f)}};
  pk.click()}
 async function udViewer(id){const u0=getPh(id);if(!u0)return;const u=getPh('hi-'+id)||u0;cleanupDoc();
- $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(udName(u0))}</b><button class="btn ghost" data-a="udren" data-id="${esc(id)}" style="min-height:40px">Rename</button><button class="btn plain" data-a="udel" data-id="${esc(id)}" style="min-height:40px">Delete</button></header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">Pinch to zoom. Stored in the app, so it opens with no signal.</div></div></div>`;
+ $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(udName(u0))}</b>${RO?'<span style="min-width:60px"></span>':`<button class="btn ghost" data-a="udren" data-id="${esc(id)}" style="min-height:40px">Rename</button><button class="btn plain" data-a="udel" data-id="${esc(id)}" style="min-height:40px">Delete</button>`}</header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">Pinch to zoom. Stored in the app, so it opens with no signal.</div></div></div>`;
  try{const vc=$('vc');vc.innerHTML='';
   if(udIsPdf(u)&&window.pdfjsLib){const b64=u.slice(u.indexOf(',')+1);const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
@@ -788,7 +832,7 @@ async function udViewer(id){const u0=getPh(id);if(!u0)return;const u=getPh('hi-'
   vc.dataset.ready='1'}catch(e){const vc=$('vc');if(vc){vc.dataset.ready='1';vc.innerHTML='<div class="card empty">Could not open this file.</div>'}}}
 let udArm=null;
 async function udDelete(id,b){if(udArm!==id){udArm=id;b.textContent='Tap again to delete';setTimeout(()=>{if(udArm===id){udArm=null;try{b.textContent='Delete'}catch(e){}}},3500);return}udArm=null;await rmUd(id)}
-async function rmUd(id){lsSet('an_udl',JSON.stringify(udLocal().filter(x=>x!==id)));await setPh(id,null);await setPh('hi-'+id,null);delete SYNC.phut[id];queueDel('photos/'+id);cleanupDoc();$('layer').innerHTML='';render('keep');toast('Document deleted')}
+async function rmUd(id){lsSet(LK('udl'),JSON.stringify(udLocal().filter(x=>x!==id)));await setPh(id,null);await setPh('hi-'+id,null);delete SYNC.phut[id];queueDel('photos/'+id);cleanupDoc();$('layer').innerHTML='';render('keep');toast('Document deleted')}
 function packList(day){const its=itemsFor(day),T=its.map(i=>(i.x||'')+' '+(i.t||'')).join(' | ').toLowerCase(),k=KN(),L=[];
 const add=(g,a)=>{if(!L.some(x=>x[1]===a))L.push([g,a])};
 add('Always','Water bottle and snacks');add('Always','Sunscreen and hats');add('Always','Phone, power bank and charger');add('Always',k+': favourite snack, wipes and a change of clothes');
@@ -799,14 +843,14 @@ if(/jail|sound|light show|museum|ross|fort/.test(T)){add('Sights','Mosquito repe
 if(/imagicaa|park|ride|water park/.test(T)){add('Park','Change of clothes and a towel');add('Park','Cash or card for lockers')}
 if(/early|wake up|0[0-4]:/.test(T))add('Early start','Pack the night before, keep documents together');
 return L}
-function packSheet(){let d=sel;if(d==null)d=clock().day;const L=packList(d);let ck={};try{ck=JSON.parse(localStorage.getItem('an_pk'+d)||'{}')}catch(e){}let g='',h='';
+function packSheet(){let d=sel;if(d==null)d=clock().day;const L=packList(d);let ck={};try{ck=JSON.parse(localStorage.getItem(LK('pk')+d)||'{}')}catch(e){}let g='',h='';
 L.forEach(([a,b],i)=>{if(a!==g){g=a;h+=`<div class="eyebrow" style="margin-top:6px">${esc(a)}</div>`}h+=`<label class="pk"><input type="checkbox" data-pk="${d}" data-i="${i}" ${ck[i]?'checked':''}><span>${esc(b)}</span></label>`});
-openLayer(`<h2>Pack for day ${d}</h2><p class="route" style="margin:0">Suggestions from this day's plan. Ticks are saved on this phone.</p>${h}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`)}
+openLayer(`<h2>Pack for ${IS_AN?'day '+d:esc(dow(dayOf(d)))}</h2><p class="route" style="margin:0">Suggestions from this day's plan. Ticks are saved on this phone.</p>${h}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`)}
 function guideSheet(){const P=[['Hello','Namaste','Namaskaram','Vanakkam'],['Thank you','Dhanyavaad','Dhanyavaadalu','Nandri'],['How much?','Kitna hua?','Idi entha?','Evvalavu?'],['Please go to ...','... chaliye','... ki vellandi','... ku ponga'],['Stop here','Yahin rokiye','Ikkada aapandi','Inge niruthunga'],['Water','Paani','Neellu','Thanni'],['Less spicy (for child)','Mirch kam','Karam takkuva','Kaaram kammi'],['Where is the toilet?','Toilet kahan hai?','Toilet ekkada undi?','Toilet enga irukku?'],['I need a doctor','Doctor chahiye','Doctor kavali','Doctor venum'],['Please help','Madad kijiye','Sahayam cheyandi','Udhavi pannunga']];
-const R=[['Hyderabad','Hyderabad'],['Mumbai','Mumbai'],['Port Blair','Port Blair'],['Havelock (Swaraj Dweep)','Havelock Island'],['Neil (Shaheed Dweep)','Neil Island']];
+const R=TC.pharm;
 openLayer(`<h2>Offline guide</h2><p class="route" style="margin:0">Everything on this page works with no internet. The Maps links open Google Maps, which needs a connection unless you downloaded that area there.</p>
 <div class="eyebrow" style="margin-top:6px">Tips for ${esc(KN())} and the trip</div>
-<ul class="gtips"><li>Andaman: carry enough cash. Cards and UPI can fail on the islands and ATMs are fewer at Havelock and Neil.</li><li>Mobile signal is patchy on the islands. Save tickets and documents here before you go; they open offline.</li><li>Ferries: carry photo ID for every traveller and reach the jetty early. The ticket shows the reporting time, so follow that.</li><li>Rough sea day: take motion-sickness tablets before boarding, not after. Mum should ask her doctor before taking any.</li><li>Airport cabs: use the official prepaid counter or a booked cab and agree the fare before you start.</li><li>October is hot and humid: water, a hat and sunscreen for ${esc(KN())}, and a light jacket for cold ferry cabins and flights.</li><li>Tide times are estimates from a coarse sea model, not a tide table. Check locally before swimming, snorkelling or crossing at low tide.</li><li>Confirm timings on the day. Schedules, ferry slots and opening hours can change.</li></ul>
+<ul class="gtips">${(IS_AN?['Andaman: carry enough cash. Cards and UPI can fail on the islands and ATMs are fewer at Havelock and Neil.','Mobile signal is patchy on the islands. Save tickets and documents here before you go; they open offline.','Ferries: carry photo ID for every traveller and reach the jetty early. The ticket shows the reporting time, so follow that.','Rough sea day: take motion-sickness tablets before boarding, not after. Mum should ask her doctor before taking any.','Airport cabs: use the official prepaid counter or a booked cab and agree the fare before you start.','October is hot and humid: water, a hat and sunscreen for '+KN()+', and a light jacket for cold ferry cabins and flights.','Tide times are estimates from a coarse sea model, not a tide table. Check locally before swimming, snorkelling or crossing at low tide.','Confirm timings on the day. Schedules, ferry slots and opening hours can change.']:TC.tips).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
 <div class="eyebrow">Useful phrases</div><div class="gph"><div class="gh"><b>English</b><b>Hindi</b><b>Telugu</b><b>Tamil</b></div>${P.map(r=>`<div class="gr">${r.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`).join('')}</div>
 <div class="eyebrow">Pharmacies and ATMs near you (needs Maps)</div><div class="sosg">${R.map(([l,q])=>`<a class="btn ghost" href="${mapUrl('24 hour pharmacy near '+q)}" target="_blank" rel="noopener noreferrer">Pharmacy, ${esc(l)}</a><a class="btn ghost" href="${mapUrl('ATM near '+q)}" target="_blank" rel="noopener noreferrer">ATM, ${esc(l)}</a>`).join('')}</div>
 <div class="row"><button class="btn plain" data-a="close">Close</button></div>`)}
@@ -821,7 +865,7 @@ function sosSheet(){const stays=BOOK.filter(b=>b.k==='Stay'||b.k==='Flight'||b.k
 /* search */
 function searchSheet(){openLayer(`<h2>Search</h2><input class="in" id="sq" type="search" placeholder="Activities, bookings, tickets, places" autocomplete="off" autocapitalize="none" aria-label="Search"><div id="sr" class="srl"></div><div class="row"><button class="btn plain" data-a="close">Close</button></div>`);setTimeout(()=>{const q=$('sq');if(q)q.focus()},120)}
 function doSearch(v){const el=$('sr');if(!el)return;const q=v.trim().toLowerCase();if(q.length<2){el.innerHTML='<p class="route">Type at least 2 letters.</p>';return}
- const out=[];DAYS.forEach(d=>itemsFor(d.n).forEach(i=>{if(i.x.toLowerCase().includes(q)||i.t.includes(q))out.push(`<button class="drow" data-sg="d:${d.n}:${esc(i.id)}"><span>${esc(i.x.slice(0,90))}</span><small>${d.dow} ${d.n} Oct ${i.t}</small></button>`)}));
+ const out=[];DAYS.forEach(d=>itemsFor(d.n).forEach(i=>{if(i.x.toLowerCase().includes(q)||i.t.includes(q))out.push(`<button class="drow" data-sg="d:${d.n}:${esc(i.id)}"><span>${esc(i.x.slice(0,90))}</span><small>${esc(dow(d))} ${i.t}</small></button>`)}));
  BOOK.forEach((b,ix)=>{if((b.t+' '+b.ref+' '+b.w+' '+b.pol).toLowerCase().includes(q))out.push(`<button class="drow" data-sg="b:${ix}"><span>${esc(b.t)}</span><small>${esc(b.k)} · ${esc(b.ref)}</small></button>`)});
  DOCS.forEach(d=>{if(d.title.toLowerCase().includes(q))out.push(`<button class="drow" data-sg="o:${esc(d.id)}"><span>${esc(d.title)}</span><small>Original</small></button>`)});
  el.innerHTML=out.length?out.slice(0,40).join(''):'<p class="route">Nothing found.</p>'}
@@ -830,25 +874,163 @@ function goSearch(v){const [k,a,b]=v.split(':');
  else if(k==='b'){closeLayer();tab='book';render('saved')}else if(k==='o'){closeLayer();docViewer(a)}}
 /* booking reminders */
 
-function comingUp(){try{const n=ist(),now=n.y===2026&&n.mo===9?n.d*1440+n.m:(n.y*12+n.mo<2026*12+9?0:1e9),list=[];
- BOOK.forEach(b=>{const m=/(\d{1,2}) (?:to \d+ )?Oct/.exec(b.w);if(!m)return;const t=/(\d{1,2}:\d{2})/.exec(b.w),tm=t?t[1]:/check-in (\d{1,2}:\d{2})/.exec(b.w+' '+b.pol)?.[1]||'12:00';list.push([+m[1],tm,(b.k==='Stay'?'Check-in: ':b.k+': ')+b.t.slice(0,44)])});
- (XT.deads||[]).forEach(d=>list.push(d.slice()));
- list.forEach(x=>x.at=x[0]*1440+mins(x[1]));const up=list.filter(x=>x.at>=now).sort((a,b)=>a.at-b.at).slice(0,4);if(!up.length)return'';
- return `<div class="card rem"><div class="eyebrow" style="margin-bottom:6px">Coming up</div>${up.map(x=>{const dl=x.at-now,t=now===0?'':dl<1440?(dl>=60?Math.floor(dl/60)+' h':dl+' min'):Math.floor(dl/1440)+' d';return `<div class="rowx"><div><b>${esc(x[2])}</b><br><small>${x[0]} Oct, ${x[1]}</small></div>${t?`<span class="pill ${dl<1440?'rose':'sky'}">in ${t}</span>`:''}</div>`}).join('')}</div>`}catch(e){return''}}
+function comingUp(){try{const n=ist(),now=Math.floor((Date.now()+TZ())/60000),c=clock(),list=[];const y0=isoP(TC.iso[DAYS[0].n]),mo0=y0.mo;
+ const absAt=(y,mo,d,t)=>Date.UTC(y,mo,d)/60000+mins(t);
+ BOOK.forEach(b=>{const m=/(\d{1,2}) (?:to \d+ )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.exec(b.w);if(!m)return;const mo=MON.indexOf(m[2]),yy=y0.y+(mo<mo0-6?1:0);const t=/(\d{1,2}:\d{2})/.exec(b.w),tm=t?t[1]:/check-in (\d{1,2}:\d{2})/.exec(b.w+' '+b.pol)?.[1]||'12:00';list.push({at:absAt(yy,mo,+m[1],tm),lb:(+m[1])+' '+MON[mo]+', '+tm,x:(b.k==='Stay'?'Check-in: ':b.k+': ')+b.t.slice(0,44)})});
+ (XT.deads||[]).forEach(d=>{let p=typeof d[0]==='string'?isoP(d[0]):isoP(TC.iso[d[0]]);if(!p&&IS_AN)p={y:2026,mo:9,d:+d[0]};if(!p)return;list.push({at:absAt(p.y,p.mo,p.d,d[1]),lb:p.d+' '+MON[p.mo]+', '+d[1],x:d[2]})});
+ const pre=c.before;const up=list.filter(x=>x.at>=now).sort((a,b)=>a.at-b.at).slice(0,4);if(!up.length)return'';
+ return `<div class="card rem"><div class="eyebrow" style="margin-bottom:6px">Coming up</div>${up.map(x=>{const dl=x.at-now,t=dl<1440?(dl>=60?Math.floor(dl/60)+' h':dl+' min'):Math.floor(dl/1440)+' d';return `<div class="rowx"><div><b>${esc(x.x)}</b><br><small>${esc(x.lb)}</small></div>${t?`<span class="pill ${dl<1440?'rose':'sky'}">in ${t}</span>`:''}</div>`}).join('')}</div>`}catch(e){return''}}
 /* spending by day */
-function spendChart(ex,env,spent){try{if(!ex.length)return'';const by={};ex.forEach(e=>{const m=/(\d{1,2})/.exec(e.d||'');const k=m?+m[1]:0;by[k]=(by[k]||0)+e.a});const ks=Object.keys(by).map(Number).sort((a,b)=>a-b),mx=Math.max(1,...Object.values(by)),n=ist();
- const left=env-spent,daysLeft=n.y===2026&&n.mo===9&&n.d>=10&&n.d<20?20-n.d:0;
- return `<div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Spending by day</div>${ks.map(k=>`<div class="cat"><span>${k?k+' Oct':'Other'}</span><div class="tr"><i style="width:${100*by[k]/mx}%"></i></div><b>${inr(by[k])}</b></div>`).join('')}<p class="route" style="margin:8px 0 0">${left>=0?`Left to spend: ${inr(left)}${daysLeft?` (about ${inr(Math.round(left/daysLeft))} a day for the ${daysLeft} days left)`:''}`:`Over budget by ${inr(-left)}`}</p></div>`}catch(e){return''}}
+function spendChart(ex,env,spent){try{if(!ex.length)return'';const by={},ord=s=>{const m=/(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)?/.exec(s||'');return m?((m[2]?MON.indexOf(m[2]):0)*100+(+m[1])):9999};ex.forEach(e=>{const k=/\d/.test(e.d||'')?String(e.d).trim():'';by[k]=(by[k]||0)+e.a});const ks=Object.keys(by).sort((a,b)=>ord(a)-ord(b)),mx=Math.max(1,...Object.values(by)),c=clock();
+ const left=env-spent,daysLeft=c.live?DAYS.length-1-dIdx(c.day):0;
+ return `<div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Spending by day</div>${ks.map(k=>`<div class="cat"><span>${k?esc(k):'Other'}</span><div class="tr"><i style="width:${100*by[k]/mx}%"></i></div><b>${inr(by[k])}</b></div>`).join('')}<p class="route" style="margin:8px 0 0">${left>=0?`Left to spend: ${inr(left)}${daysLeft?` (about ${inr(Math.round(left/daysLeft))} a day for the ${daysLeft} days left)`:''}`:`Over budget by ${inr(-left)}`}</p></div>`}catch(e){return''}}
+
+/* ================= trip config: dates, places, themes (Andaman built in, other trips from their trip file) ================= */
+const ED_KEY='mt_edit_'+TID;
+function roMode(){try{const c=clock();return !!(c.after&&!c.pv&&lsGet(ED_KEY,'0')!=='1')}catch(e){return false}}
+function hashStr(s){let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+const GEN_MIS=['Spot something you have never seen before and tell everyone','Count 10 things that are blue today','Be the photo captain: choose the best photo of the day','Find a leaf, a stone and a flower','Learn one new word from where we are','Wave hello to 3 new friends','Collect a small treasure for the memory box','Draw today in 3 quick pictures before bed','Find the tallest thing you can see','Make up a song about today','Spot an animal and give it a name','Try one new food and give it stars'];
+const GEN_SIS=['Be mummy’s helper: carry her water bottle','Remind mummy to sit and rest','Pick a tiny treasure for the baby','Tell the baby about the best part of today','Hold mummy’s hand on the steps','Sing a soft song for the baby'];
+const GEN_CARE=['Go at your own pace and sit down whenever you are tired.','Sip water often and keep a light snack in your bag.','Seat belt low under the belly on every drive.','Let others carry the bags today.'];
+function buildTC(){
+ const iso={};
+ if(IS_AN){DAYS.forEach(d=>iso[d.n]='2026-10-'+String(d.n).padStart(2,'0'));
+  TC={id:'andaman',title:'Imagicaa and the islands',range:'Oct 10 to 20, 2026',route:'Hyderabad → Mumbai → Imagicaa → Port Blair → Havelock → Neil → Port Blair → Hyderabad',
+   pills:[['mint','2 adults + 1 child'],['butter','11 days'],['peach','6 hotels booked']],tz:330,tzId:'Asia/Kolkata',tzName:'IST',region:'Andaman',heroScene:'sunset',
+   budget:37800,budgetNote:'Starts at my upper estimate for cabs and activities. Food is extra, so raise it if you like.',iso,
+   sites:SITES,dplace:DPLACE,kday:KDAY,mday:MDAY,kmis:KMIS,msis:MSIS,mcare:MCARE,sea:n=>['hav','neil','pb'].includes(MGRP[n]||'pb'),ta:TA_PLACE,
+   wx:WX_PLACES,wxReq:['mum','pb'],wxKey:wxKeyA,wxFall:n=>n<=11?'mum':'pb',tide:{mum:[19.07,72.88],pb:[11.62,92.73]},tideKey:n=>n<=11?'mum':'pb',tideFrom:'2026-10-09',tideTo:'2026-10-21',sunLoc:dayLoc,
+   pharm:[['Hyderabad','Hyderabad'],['Mumbai','Mumbai'],['Port Blair','Port Blair'],['Havelock (Swaraj Dweep)','Havelock Island'],['Neil (Shaheed Dweep)','Neil Island']],tips:[],
+   docGroups:['Flights','Ferries','Stays','Plan'],bookCats:['Flights','Ferries','Stays','Park'],currency:'INR'};
+  return}
+ const M=D.meta||{},PL=(M.places&&typeof M.places==='object')?M.places:{},pk=Object.keys(PL).filter(k=>PL[k]&&isFinite(+PL[k].la)&&isFinite(+PL[k].lo));
+ const kk=Object.keys(KT),mk=Object.keys(MT),off=hashStr(TID);
+ const sites={},dplace={},kday={},mday={},kmis={},msis={},mcare={},ta={};
+ pk.forEach(k=>{const p=PL[k];sites[k]={n:String(p.n||k),la:+p.la,lo:+p.lo,r:+p.r>0?+p.r:25}});
+ DAYS.forEach((d,i)=>{const p=isoP(d.date);if(!p)return;iso[d.n]=d.date;if(!d.dow)d.dow=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(Date.UTC(p.y,p.mo,p.d)).getUTCDay()];
+  d.title=String(d.title||'Day '+(i+1));d.stay=String(d.stay||'');d.th=d.th||'sky';d.sc=d.sc||'pin';
+  dplace[d.n]=(Array.isArray(d.places)?d.places:[]).filter(k=>sites[k]);
+  kday[d.n]=KT[d.kid]?d.kid:kk[(i+off)%kk.length];mday[d.n]=MT[d.mom]?d.mom:mk[(i+off)%mk.length];
+  kmis[d.n]=d.mission||GEN_MIS[(i+off)%GEN_MIS.length];msis[d.n]=d.sis||GEN_SIS[(i+off)%GEN_SIS.length];mcare[d.n]=Array.isArray(d.care)&&d.care.length?d.care:GEN_CARE.slice((i+off)%3,(i+off)%3+2);
+  const last=dplace[d.n][dplace[d.n].length-1];ta[d.n]=last?sites[last].n:(M.region||'')});
+ DAYS.splice(0,DAYS.length,...DAYS.filter(d=>iso[d.n]).sort((a,b)=>iso[a.n]<iso[b.n]?-1:iso[a.n]>iso[b.n]?1:a.n-b.n));
+ if(!DAYS.length)throw new Error('trip has no dated days');
+ const lastOf=n=>{const a=dplace[n]||[];return a[a.length-1]||pk[0]};
+ const wx={};pk.forEach(k=>wx[k]=[+PL[k].la,+PL[k].lo]);
+ const tide={};pk.filter(k=>PL[k].sea).forEach(k=>tide[k]=[+PL[k].la,+PL[k].lo]);
+ const f=isoP(iso[DAYS[0].n]),l=isoP(iso[DAYS[DAYS.length-1].n]);
+ const shift=(p,dd)=>new Date(Date.UTC(p.y,p.mo,p.d+dd)).toISOString().slice(0,10);
+ const uniq=a=>[...new Set(a.filter(Boolean))];
+ TC={id:TID,title:String(M.title||'My trip'),range:String(M.range||(f.d+' '+MON[f.mo]+' to '+l.d+' '+MON[l.mo]+', '+l.y)),route:String(M.route||pk.map(k=>sites[k].n).join(' → ')),
+  pills:Array.isArray(M.pills)?M.pills:[['butter',DAYS.length+' days']],tz:Number.isFinite(+M.tz)?+M.tz:330,tzId:String(M.tzId||'Asia/Kolkata'),tzName:String(M.tzName||(M.tzId?'':'IST')),
+  region:String(M.region||''),heroScene:M.heroScene||'sunset',budget:+M.budget>0?+M.budget:30000,budgetNote:String(M.budgetNote||'Set a budget for spending on the trip.'),iso,
+  sites,dplace,kday,mday,kmis,msis,mcare,ta,sea:n=>(dplace[n]||[]).some(k=>PL[k]&&PL[k].sea),
+  wx,wxReq:pk.length?[pk[0]]:[],wxKey:n=>lastOf(n),wxFall:()=>pk[0],tide,tideKey:n=>{const a=(dplace[n]||[]).filter(k=>tide[k]);return a.length?a[a.length-1]:null},tideFrom:shift(f,-1),tideTo:shift(l,1),
+  sunLoc:n=>wx[lastOf(n)]||[17.385,78.487],pharm:Array.isArray(M.pharm)?M.pharm:pk.map(k=>[sites[k].n,sites[k].n]),tips:Array.isArray(M.tips)?M.tips.map(String):[],
+  docGroups:uniq(DOCS.map(d=>d.grp)),bookCats:uniq(BOOK.map(b=>b.cat)),currency:String(M.currency||'INR'),kid:M.kid||''};
+ if(D.extras&&typeof D.extras==='object'){const o=D.extras;try{XT=Object.assign(XT,{kid:o.kid||XT.kid,deads:Array.isArray(o.deads)?o.deads:[],hosp:Array.isArray(o.hosp)?o.hosp:[],places:Array.isArray(o.places)?o.places.map(([a,q])=>[new RegExp(a,'i'),q]):[]})}catch(e){}}
+ if(M.design&&M.design.css&&/^[\w.-]+\.css$/.test(String(M.design.css))){try{lsSet('mt_css_'+TID,String(M.design.css));if(!document.getElementById('tripcss')){const l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=String(M.design.css);document.head.appendChild(l)}}catch(e){}}
+ if(M.design&&M.design.skin)document.documentElement.setAttribute('data-skin',String(M.design.skin).replace(/[^\w-]/g,''))}
+
+/* ================= family (from My Trips): child name, shared ID documents ================= */
+let FAM={people:[]},FAMPH={};
+async function loadFam(){try{const s=await idbRead('mytrips','kv','fam');if(typeof s==='string'){const o=await unseal(s);if(o&&Array.isArray(o.people))FAM=o}
+  const kids=FAM.people.filter(p=>p&&p.role==='child'&&p.name);if(!IS_AN&&kids.length&&TC&&!TC.kid)TC.kid=kids[0].name;
+  if(!IS_AN){FAMPH=await idbRead('mytrips','ph',null,'vault-')||{};if(tab==='book')softRender()}}catch(e){}}
+function famDocs(){try{if(IS_AN)return'';const ids=Object.keys(FAMPH).filter(k=>typeof FAMPH[k]==='string').sort();
+ return `<div class="card" style="margin:0 0 12px"><div class="eyebrow" style="margin-bottom:8px">Family documents</div>${ids.length?ids.map(i=>`<button class="drow" data-a="fdoc" data-id="${esc(i)}"><span>${esc(udName(FAMPH[i]))}</span><small>${udIsPdf(FAMPH[i])?'PDF':'Photo'}</small></button>`).join(''):'<p class="route" style="margin:0">IDs, passports and insurance you add once in My Trips, under Family, show up here on every trip.</p>'}</div>`}catch(e){return''}}
+async function famViewer(id){const u=FAMPH[id];if(!u)return;cleanupDoc();
+ $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(udName(u))}</b><span style="min-width:60px"></span></header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">From your family documents in My Trips. Opens with no signal.</div></div></div>`;
+ try{const vc=$('vc');vc.innerHTML='';
+  if(udIsPdf(u)&&window.pdfjsLib){const b64=u.slice(u.indexOf(',')+1),bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
+   for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const cssW=Math.min(window.innerWidth-20,900);const scale=Math.min(3.2,(cssW*dpr*1.6)/base.width);const vp=pg.getViewport({scale});
+    const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);vc.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
+  else{const im=new Image();im.alt=udName(u);im.style.cssText='width:100%;border-radius:8px';im.src=u;vc.appendChild(im)}
+  vc.dataset.ready='1'}catch(e){const vc=$('vc');if(vc){vc.dataset.ready='1';vc.innerHTML='<div class="card empty">Could not open this file.</div>'}}}
+
+/* ================= Kit: packing lists copied in from My Trips ================= */
+function kitLists(){try{if(IS_AN)return'';const L=Array.isArray(ST.syn.meta.lists)?ST.syn.meta.lists:[],st=ST.syn.chk;let h='';
+ L.forEach((l,li)=>{if(!l||!Array.isArray(l.items))return;const lid=String(l.id||li).replace(/[^\w-]/g,'');const n=l.items.filter((_,i)=>st['k'+lid+'-'+i]).length;
+  h+=`<section class="card kitl" style="margin-bottom:12px"><div class="sec" style="margin:0 0 6px"><h2>${esc(l.name||'List')}</h2><span class="prog">${n}/${l.items.length}</span></div><div class="ls">${l.items.map((t,i)=>`<label><input type="checkbox" data-c="k${lid}-${i}" ${st['k'+lid+'-'+i]?'checked':''}${RO?' disabled':''}><span>${esc(t)}</span></label>`).join('')}</div>${RO?'':`<button class="btn plain" data-a="kitrm" data-i="${li}" style="margin-top:6px">Remove this list</button>`}</section>`});
+ if(!RO)h+=`<button class="btn ghost" data-a="kitadd" style="width:100%;margin:0 0 12px">+ Add a packing list from your Kit</button>`;return h}catch(e){return''}}
+async function kitSheet(){let T=[];try{const s=await idbRead('mytrips','kv','kit');if(typeof s==='string'){const o=await unseal(s);if(o&&Array.isArray(o.templates))T=o.templates}}catch(e){}
+ const have=new Set((ST.syn.meta.lists||[]).map(l=>l.src));
+ openLayer(`<h2>Add a packing list</h2><p class="route" style="margin:0">Lists come from the Kit in My Trips. The copy here is shared with your partner, and ticks are kept for this trip only.</p>${T.length?T.map(t=>`<button class="drow" data-a="kitgo" data-id="${esc(t.id)}"${have.has(t.id)?' disabled':''}><span>${esc(t.name)}</span><small>${(t.items||[]).length} items${have.has(t.id)?' · added':''}</small></button>`).join(''):'<p class="route">Your Kit is empty. Open My Trips, then Kit, to make lists.</p>'}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`);
+ kitSheet.T=T}
+function kitAdd(id){const t=(kitSheet.T||[]).find(x=>x.id===id);if(!t)return;const L=(Array.isArray(ST.syn.meta.lists)?ST.syn.meta.lists:[]).slice();
+ L.push({id:'l'+Date.now().toString(36),src:t.id,name:String(t.name||'List').slice(0,60),items:(t.items||[]).map(x=>String(x).slice(0,120)).slice(0,80)});
+ ST.syn.meta.lists=L;queueSet('meta/lists',{l:L,at:Date.now()});closeLayer();render('keep');toast('List added')}
+function kitRemove(i){const L=(Array.isArray(ST.syn.meta.lists)?ST.syn.meta.lists:[]).slice();if(!L[i])return;L.splice(i,1);ST.syn.meta.lists=L;queueSet('meta/lists',{l:L,at:Date.now()});render('keep');toast('List removed')}
+
+/* ================= Money extras for new trips: who paid, other currencies ================= */
+const CURS=[['INR','₹'],['USD','$'],['EUR','€'],['GBP','£'],['AED','AED '],['SGD','S$'],['THB','฿'],['MYR','RM '],['LKR','Rs '],['NPR','NPR '],['JPY','¥'],['AUD','A$']];
+const curSym=c=>(CURS.find(x=>x[0]===c)||['','₹'])[1];
+const curSel=()=>lsGet('mt_cur',TC.currency||'INR');
+function curRates(){try{return JSON.parse(lsGet('mt_rates','null'))||null}catch(e){return null}}
+function curRate(c){if(c==='INR')return 1;const R=curRates();const v=R&&R.r&&R.r[c];return typeof v==='number'&&v>0?v:0}
+async function curFetch(){try{if(!navigator.onLine)return;const R=curRates();if(R&&Date.now()-R.t<12*3600e3)return;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+ const r=await fetch('https://api.frankfurter.app/latest?from=INR',{signal:ac.signal,cache:'no-store'});clearTimeout(to);if(!r.ok)return;const j=await r.json();if(!j||!j.rates)return;
+ const o={t:Date.now(),r:{}};for(const k in j.rates){const v=+j.rates[k];if(v>0)o.r[k]=Math.round(10000/v)/10000}lsSet('mt_rates',JSON.stringify(o))}catch(e){}}
+function payers(){const a=(FAM.people||[]).filter(p=>p&&p.role!=='child'&&p.role!=='baby'&&p.name).map(p=>p.name);return a.length>=2?a.slice(0,6):['Me','Partner']}
+function exExtra(){const cs=curSel(),R=curRates();curFetch();
+ return `<select class="in" id="excur" aria-label="Currency">${CURS.map(([c])=>`<option${c===cs?' selected':''}${c!=='INR'&&!curRate(c)?' disabled':''}>${c}</option>`).join('')}</select><select class="in" id="expb" aria-label="Paid by">${payers().map(p=>`<option>${esc(p)}</option>`).join('')}</select>${R?'':'<p class="route full" style="margin:0">Other currencies appear once the app has been online.</p>'}`}
+function whoPaid(ex){try{const by={};ex.forEach(e=>{if(e.pb)by[e.pb]=(by[e.pb]||0)+e.a});const ks=Object.keys(by);if(ks.length<1)return'';
+ const tot=ks.reduce((a,k)=>a+by[k],0),fair=tot/Math.max(ks.length,1);let tips='';
+ if(ks.length>=2){const deb=ks.filter(k=>by[k]<fair-1).map(k=>[k,fair-by[k]]),cre=ks.filter(k=>by[k]>fair+1).map(k=>[k,by[k]-fair]);const out=[];
+  let i=0,j=0;while(i<deb.length&&j<cre.length){const v=Math.min(deb[i][1],cre[j][1]);out.push(`${esc(deb[i][0])} gives ${esc(cre[j][0])} ${inr(v)}`);deb[i][1]-=v;cre[j][1]-=v;if(deb[i][1]<1)i++;if(cre[j][1]<1)j++}
+  tips=out.length?`<p class="route" style="margin:8px 0 0"><b>To split evenly:</b> ${out.join(' · ')}</p>`:'<p class="route" style="margin:8px 0 0">All square.</p>'}
+ return `<div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Who paid</div>${ks.map(k=>`<div class="cat"><span>${esc(k)}</span><div class="tr"><i style="width:${100*by[k]/Math.max(1,...Object.values(by))}%"></i></div><b>${inr(by[k])}</b></div>`).join('')}${tips}</div>`}catch(e){return''}}
+
+/* ================= Memories: completed trips ================= */
+function doneSet(){const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}return dn}
+function memPhotos(){const out=[];DAYS.forEach(d=>{const cv=getPh('cover-'+d.n);if(cv)out.push({id:'cover-'+d.n,n:d.n,cap:d.title,src:cv});
+ itemsFor(d.n).forEach(it=>{const p=getPh(it.id);if(p)out.push({id:it.id,n:d.n,cap:it.t+' · '+it.x,src:p})})});return out}
+function viewMem(){const P=memPhotos(),dn=doneSet();let tot=0,don=0;DAYS.forEach(d=>{const its=itemsFor(d.n);tot+=its.length;don+=its.filter(i=>dn.has(i.id)).length});
+ const paid=BOOK.reduce((a,b)=>a+(+b.amt||0),0),spent=expList().reduce((a,b)=>a+b.a,0),fl=flightsAll().length,fe=ferriesAll().length,pl=Object.keys(TC.sites).length;
+ const col=P.slice(0,5);const art=col.length?`<div class="mcol n${col.length}">${col.map(p=>`<img src="${p.src}" alt="" data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}">`).join('')}</div>`:`<div class="art">${SC[TC.heroScene]||SC.sunset||''}</div>`;
+ let h=`${back()}<div class="top"><div><div class="eyebrow">${esc(TC.range)}</div><h1>${esc(TC.title)}</h1></div><span class="pill mint">Completed</span></div>${stat()}
+ <div class="memhero">${art}</div>
+ <div class="mstats">${[[DAYS.length,'days'],[P.length,'photos'],[don+'/'+tot,'done'],[pl,'places'],[fl,'flights'],[fe,'ferries']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>
+ <div class="mbtns">${P.length?'<button class="btn" data-a="play">▶ Play memories</button>':''}<button class="btn ghost" data-a="book1">Trip book</button>${RO?'<button class="btn plain" data-a="memedit">Edit trip</button>':''}</div>`;
+ if(TC.kmis&&DAYS.some(d=>TC.kmis[d.n]))h+=`<section class="card mlog"><div class="eyebrow" style="margin-bottom:6px">${esc(KN0())}’s adventure log</div>${DAYS.map(d=>{const its=itemsFor(d.n),k=its.filter(i=>dn.has(i.id)).length,st=its.length?Math.round(5*k/its.length):0;return `<div class="rowx"><div><small>${esc(dow(d))}</small><br>${esc(TC.kmis[d.n]||'')}</div><span class="mst" aria-label="${st} of 5 stars">${'★'.repeat(st)}${'☆'.repeat(5-st)}</span></div>`}).join('')}</section>`;
+ DAYS.forEach(d=>{const ph=P.filter(p=>p.n===d.n);h+=`<section class="mday"><div class="mdh"><div><small>${esc(dow(d))}</small><b>${esc(d.title)}</b></div><button class="btn plain" data-go="${d.n}">Open day</button></div>
+  ${ph.length?`<div class="mstrip">${ph.map(p=>`<figure data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}"><img src="${p.src}" alt="" loading="lazy"><figcaption>${esc(p.cap.slice(0,70))}</figcaption></figure>`).join('')}</div>`:`<p class="route" style="margin:4px 0 0">No photos this day.</p>`}</section>`});
+ h+=`<div class="card" style="margin-top:14px;display:flex;justify-content:space-between;gap:8px"><b>Spent on the trip</b><span class="amt">${inr(paid+spent)}</span></div><p class="route" style="text-align:center;margin:16px 0 4px">${RO?'Read-only memories. Turn on Edit in Settings to change anything.':'Editing is on for this completed trip.'}</p>`;
+ $('pane').innerHTML=h;status()}
+let SHOW=null;
+function memShow(start){const P=memPhotos();if(!P.length)return;closeShow();SHOW={i:Math.max(0,Math.min(start||0,P.length-1)),P,t:0,pause:false};
+ $('layer').innerHTML=`<div class="mshow" id="mshow" role="dialog" aria-label="Memories slideshow"><div class="mbars">${P.map((_,i)=>`<i><b id="mb${i}"></b></i>`).join('')}</div><img id="msimg" alt=""><div class="mcap" id="mscap"></div><div class="mtap l" data-ms="-1"></div><div class="mtap r" data-ms="1"></div><button class="mx" data-ms="x" aria-label="Close">✕</button><button class="mp" data-ms="p" aria-label="Pause">❚❚</button></div>`;
+ try{if(sndOn()){const k=TC.kday[P[0].n];if(k)kSnd(k,true)}}catch(e){}
+ showGo(SHOW.i)}
+function showGo(i){if(!SHOW)return;const P=SHOW.P;if(i<0)i=0;if(i>=P.length){closeShow();return}SHOW.i=i;const p=P[i],im=$('msimg');if(!im)return;
+ im.classList.remove('kb1','kb2');void im.offsetWidth;im.src=getPh('hi-'+p.id)||p.src;im.classList.add(i%2?'kb2':'kb1');
+ const d=dayOf(p.n);$('mscap').innerHTML=`<small>${esc(d?dow(d):'')}</small>${esc(p.cap)}`;
+ P.forEach((_,j)=>{const b=$('mb'+j);if(b){b.style.transition='none';b.style.width=j<i?'100%':'0%'}});
+ const b=$('mb'+i);if(b){void b.offsetWidth;b.style.transition=SHOW.pause?'none':'width 4.6s linear';b.style.width=SHOW.pause?'0%':'100%'}
+ clearTimeout(SHOW.t);if(!SHOW.pause)SHOW.t=setTimeout(()=>showGo(SHOW.i+1),4600)}
+function closeShow(){if(SHOW){clearTimeout(SHOW.t);SHOW=null}const m=$('mshow');if(m)$('layer').innerHTML=''}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ms]');if(!t||!SHOW)return;e.stopPropagation();const v=t.dataset.ms;
+ if(v==='x')closeShow();else if(v==='p'){SHOW.pause=!SHOW.pause;t.textContent=SHOW.pause?'▶':'❚❚';showGo(SHOW.i)}else showGo(SHOW.i+(+v))},true);
+document.addEventListener('keydown',e=>{if(!SHOW)return;if(e.key==='Escape')closeShow();else if(e.key==='ArrowRight')showGo(SHOW.i+1);else if(e.key==='ArrowLeft')showGo(SHOW.i-1)});
+function tripBook(){const dn=doneSet();let h=`<div class="tbook" id="tbook"><div class="tbbar"><button class="btn" data-a="prt">Print or save as PDF</button><button class="btn plain" data-a="closedoc">Close</button></div>
+ <article class="tbin"><header class="tbcov"><small>${esc(TC.range)}</small><h1>${esc(TC.title)}</h1><p>${esc(TC.route)}</p></header>`;
+ DAYS.forEach(d=>{const its=itemsFor(d.n),cv=getPh('cover-'+d.n),ph=its.filter(i=>getPh(i.id));
+  h+=`<section class="tbday"><h2><small>${esc(dow(d))}</small>${esc(d.title)}</h2>${cv?`<img class="tbcv" src="${cv}" alt="">`:''}<ol>${its.map(i=>`<li class="${dn.has(i.id)?'ok':''}"><b>${esc(i.t)}</b> ${esc(i.x)}</li>`).join('')}</ol>${ph.length?`<div class="tbph">${ph.slice(0,6).map(i=>`<figure><img src="${getPh(i.id)}" alt=""><figcaption>${esc(i.t+' · '+i.x.slice(0,60))}</figcaption></figure>`).join('')}</div>`:''}${d.note?`<p class="tbn">${esc(d.note)}</p>`:''}</section>`});
+ h+=`<footer class="tbft">Made with My Trips</footer></article></div>`;cleanupDoc();$('layer').innerHTML=h}
 
 /* ================= events ================= */
 document.addEventListener('click',e=>{
  try{
  const ta=e.target.closest('a[data-ta]');if(ta&&!navigator.onLine){e.preventDefault();toast('You are offline. Open this when you have signal.');return}
  const cvr=e.target.closest&&e.target.closest('.cover .art img');if(cvr&&getPh('cover-'+sel)){photoView('cover-'+sel,(dayOf(sel)||{}).title||'Day');return}
+ const mph=e.target.closest&&e.target.closest('[data-mph]');if(mph){photoView(mph.dataset.mph,'',mph.dataset.cap||'Photo');return}
  const z=e.target.closest('[data-z]');if(z&&!e.target.closest('button')){z.classList.toggle('z');return}
  if(e.target.id==='ovl'){if(!$('layer').querySelector('[data-conf]'))closeLayer();return}
  const b=e.target.closest('button,input,a');if(!b)return;const a=b.dataset.a;
  if(b.tagName==='A')return;
+ if(RO&&(b.dataset.k||b.dataset.edit||b.dataset.del||(b.dataset.c&&b.type==='checkbox')||['add','save','del','reset','undo','choose','rmph','addud','udren','udrenamego','udel','phchange','pvon','kitadd','kitgo','kitrm'].includes(a))){e.preventDefault();toast('This trip is saved as memories. Turn on Edit in Settings to change it.');return}
+ if(b.dataset.ph&&RO){if(getPh(b.dataset.ph))photoView(b.dataset.ph,'',b.dataset.q||'Photo');return}
  if(b.dataset.t){tab=b.dataset.t;enter();render('saved');return}
  if(b.dataset.d){sel=+b.dataset.d;enter();render('keep');return}
  if(b.dataset.pal){setPal(b.dataset.pal);return}
@@ -902,58 +1084,73 @@ document.addEventListener('click',e=>{
  else if(a==='savecfg'){const p=$('s-p').value.trim(),k=$('s-k').value.trim();if(p&&k){ST.cfg={projectId:p,apiKey:k};save();SYNC.denied=false;checkConn()}}
  else if(a==='check')checkConn();
  else if(a==='reload'){(async()=>{try{if(navigator.onLine===false){toast('You are offline. The app keeps working from this phone.');return}
- const c=await caches.open('an-v1');const L=['./','index.html','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','scenes.js'];
+ const c=await caches.open(CACHE);const L=['./','index.html','trip.html','home.js','home.css','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json'];try{const tr=await fetch('trips.json',{cache:'reload'});if(tr.ok)(await tr.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css)})}catch(x){}
  try{const r=await fetch('docs.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(u=>L.push(u))}catch(x){}
- const first=await fetch('index.html',{cache:'reload'});if(!first||!first.ok){toast('Could not reach the server. Nothing was changed.');return}
- await c.put('index.html',first.clone());let bad=0;
+ const first=await fetch('trip.html',{cache:'reload'});if(!first||!first.ok){toast('Could not reach the server. Nothing was changed.');return}
+ await c.put('trip.html',first.clone());let bad=0;
  await Promise.all(L.map(async u=>{try{const r=await fetch(u,{cache:'reload'});if(r&&r.ok)await c.put(u,r);else bad++}catch(x){bad++}}));
  try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.update()}catch(x){}
  toast(bad?'Updated most files. Reloading…':'Updated. Reloading…');setTimeout(()=>location.reload(),600)}catch(x){toast('Could not update. Nothing was changed.')}})()}
- else if(a==='lock'){(async()=>{await IDB.del('kv','key');location.reload()})()}
+ else if(a==='lock'){(async()=>{await IDB.del('kv','key');await idbWrite('mytrips','kv','key',undefined);await idbWrite('an-trip','kv','key',undefined);location.replace('index.html')})()}
  else if(a==='hint'){ST.ui.nohint=true;save();render('keep')}
- else if(a==='pvon'){ST.ui.pv={day:sel||10,m:480};save();render('saved')}
+ else if(a==='pvon'){ST.ui.pv={day:sel||DAYS[0].n,m:480};save();render('saved')}
+ else if(a==='editsw'){lsSet(ED_KEY,b.checked?'1':'0');closeLayer();render('saved');toast(b.checked?'Editing is on for this trip':'Back to read-only memories')}
+ else if(a==='memedit'){openLayer(`<h2>Edit this trip?</h2><p class="route" style="margin:0">Editing lets you change photos, notes and ticks. Changes are shared with your partner. You can switch back to read-only memories in Settings.</p><div class="row"><button class="btn" data-a="memeditgo">Turn on editing</button><button class="btn plain" data-a="close">Cancel</button></div>`)}
+ else if(a==='memeditgo'){lsSet(ED_KEY,'1');closeLayer();tab='today';render('saved');toast('Editing is on for this trip')}
+ else if(a==='play')memShow(0);
+ else if(a==='book1')tripBook();
+ else if(a==='prt'){try{window.print()}catch(x){toast('Use the Share button, then Print, to save it as a PDF.')}}
+ else if(a==='kitadd')kitSheet();
+ else if(a==='kitgo')kitAdd(b.dataset.id);
+ else if(a==='kitrm')kitRemove(+b.dataset.i);
+ else if(a==='fdoc')famViewer(b.dataset.id);
  else if(a==='pvoff'){delete ST.ui.pv;sel=null;save();render('saved')}
  }catch(err){fixed(err);try{render('keep')}catch(x){}}});
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='exf')return;
- const a=parseFloat($('exa').value);if(!(a>0))return;const n=ist();const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
- const doc={a,c:$('exc').value,n:$('exn').value.trim().slice(0,120),d:n.d+' Oct',by:DEV(),at:Date.now()};ST.syn.exp[id]=doc;queueSet('expenses/'+id,doc);viewMoney();toast('Added')});
-document.addEventListener('input',e=>{try{const t=e.target;if(t.dataset&&t.dataset.cl){let o={};try{o=JSON.parse(localStorage.getItem('an_cl'+t.dataset.cl)||'{}')}catch(x){}o[t.dataset.i]=t.checked?1:0;lsSet('an_cl'+t.dataset.cl,JSON.stringify(o));window.haptic&&window.haptic();return}if(t.dataset&&t.dataset.pk){let o={};try{o=JSON.parse(localStorage.getItem('an_pk'+t.dataset.pk)||'{}')}catch(x){}o[t.dataset.i]=t.checked?1:0;lsSet('an_pk'+t.dataset.pk,JSON.stringify(o));window.haptic&&window.haptic();return}if(t.id==='r-fit'||t.id==='r-lift'){const fit=t.id==='r-fit',v=t.value;lsSet(fit?'an_fit':'an_lift',v);$(fit?'v-fit':'v-lift').textContent=v;t.style.setProperty('--p',(100*v/t.max)+'%');if(fit){if(window.fitApp)window.fitApp()}else document.documentElement.style.setProperty('--lift',v+'px');haptic()}if(e.target.id==='sq')doSearch(e.target.value);if(e.target.id==='med')lsSet('an_med',e.target.value)}catch(x){}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='exf'||RO)return;
+ let a=parseFloat($('exa').value);if(!(a>0))return;const n=ist();const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+ const doc={a,c:$('exc').value,n:$('exn').value.trim().slice(0,120),d:n.d+' '+MON[n.mo],by:DEV(),at:Date.now()};
+ if(!IS_AN){const cur=($('excur')&&$('excur').value)||'INR',pb=$('expb')&&$('expb').value;if(cur!=='INR'){const r=curRate(cur);if(!(r>0)){toast('No exchange rate for '+cur+' yet. Connect once to fetch it.');return}doc.fa=Math.round(a*100)/100;doc.cur=cur;doc.a=Math.round(a*r)}if(pb)doc.pb=pb.slice(0,40);try{lsSet('mt_cur',cur)}catch(x){}}
+ ST.syn.exp[id]=doc;queueSet('expenses/'+id,doc);viewMoney();toast('Added')});
+document.addEventListener('input',e=>{try{const t=e.target;if(t.dataset&&t.dataset.cl){let o={};try{o=JSON.parse(localStorage.getItem(LK('cl')+t.dataset.cl)||'{}')}catch(x){}o[t.dataset.i]=t.checked?1:0;lsSet(LK('cl')+t.dataset.cl,JSON.stringify(o));window.haptic&&window.haptic();return}if(t.dataset&&t.dataset.pk){let o={};try{o=JSON.parse(localStorage.getItem(LK('pk')+t.dataset.pk)||'{}')}catch(x){}o[t.dataset.i]=t.checked?1:0;lsSet(LK('pk')+t.dataset.pk,JSON.stringify(o));window.haptic&&window.haptic();return}if(t.id==='r-fit'||t.id==='r-lift'){const fit=t.id==='r-fit',v=t.value;lsSet(fit?'an_fit':'an_lift',v);$(fit?'v-fit':'v-lift').textContent=v;t.style.setProperty('--p',(100*v/t.max)+'%');if(fit){if(window.fitApp)window.fitApp()}else document.documentElement.style.setProperty('--lift',v+'px');haptic()}if(e.target.id==='sq')doSearch(e.target.value);if(e.target.id==='med')lsSet('an_med',e.target.value)}catch(x){}});
 document.addEventListener('change',e=>{
  if(e.target.id==='pvd'||e.target.id==='pvt'){const day=+$('pvd').value;const v=normT($('pvt').value)||'08:00';ST.ui.pv={day,m:mins(v)};sel=day;save();render('saved')}
- if(e.target.id==='env'){const v=Math.max(0,+e.target.value||0);ST.syn.meta.budget=v;queueSet('meta/budget',{v,at:Date.now()});viewMoney()}});
-window.addEventListener('error',e=>{if(errs<6&&ST&&D){errs++;fixed(e.error||e);softRender()}});
+ if(e.target.id==='env'&&!RO){const v=Math.max(0,+e.target.value||0);ST.syn.meta.budget=v;queueSet('meta/budget',{v,at:Date.now()});viewMoney()}});
+window.addEventListener('error',e=>{if(errs<6&&ST&&D&&TC){errs++;fixed(e.error||e);softRender()}});
 window.addEventListener('unhandledrejection',e=>{fixed(e.reason)});
-setInterval(()=>{if(tab==='today'&&$('nowc'))paintNow()},30000);
-setInterval(()=>{try{if(document.hidden)return;if(tab==='today')paintInfo();wxFetch();tdFetch()}catch(e){}},60000);
+setInterval(()=>{if(TC&&tab==='today'&&$('nowc'))paintNow()},30000);
+setInterval(()=>{try{if(!TC||document.hidden)return;if(tab==='today')paintInfo();wxFetch();tdFetch()}catch(e){}},60000);
 
-/* ================= boot, unlock ================= */
-function showLock(msg){$('nav').innerHTML='';$('pane').innerHTML=`<div class="lock"><form class="card" id="lf"><h1>Andaman Trip</h1><p class="route" style="margin:0">Enter the trip passphrase once. This phone will remember it.</p><input class="in" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="err" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="btn" type="submit" id="pb">Unlock</button></form></div>`;
- $('lf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
-  try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await loadPayload();await IDB.set('kv','key',b64(raw));start()}
-  catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
+/* ================= boot ================= */
+function showMsg(t,b){$('nav').innerHTML='';$('pane').innerHTML=`<div class="lock"><div class="card"><h1>${esc(t)}</h1><p class="route" style="margin:0">${esc(b)}</p><a class="btn" href="index.html" style="margin-top:12px;display:block;text-align:center">Back to My Trips</a></div></div>`}
+async function getKey(){let k=await idbRead('mytrips','kv','key');if(typeof k!=='string')k=await idbRead('an-trip','kv','key');return typeof k==='string'?k:null}
 async function boot(){
  await IDB.open();
+ const k=await getKey();
+ if(!k){location.replace('index.html');return}
+ try{await setKey(unb64(k))}catch(e){location.replace('index.html');return}
+ try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from My Trips.');return}
  try{const saved=await IDB.get('kv','state');ST=saved||blank()}catch(e){ST=blank()}
  heal();
- try{const all=await IDB.all('ph');for(const k in all)if(typeof all[k]==='string')phMem[k]=all[k]}catch(e){}
+ try{const all=await IDB.all('ph');for(const k2 in all)if(typeof all[k2]==='string')phMem[k2]=all[k2]}catch(e){}
  if('serviceWorker'in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
- const k=await IDB.get('kv','key');
- if(k){try{await setKey(unb64(k));await loadPayload();start();return}catch(e){await IDB.del('kv','key');showLock('The trip plan was updated. Enter the passphrase again.');return}}
- showLock()}
+ try{lsSet('mt_last',TID)}catch(e){}
+ start()}
 function start(){
+ locLoad();wxLoad();tdLoad();buildCombos();loadFam();
  // restore where the user was; on a new live trip day jump to today
  const c=clock();tab=ST.ui.tab||'today';sel=ST.ui.sel&&dayOf(ST.ui.sel)?ST.ui.sel:c.day;
- if(c.live&&ST.ui.day&&ST.ui.day!==c.day&&!ST.ui.pv){sel=c.day;tab='today'}
- try{const seen=+lsGet('an_seen','0');if(c.live&&!ST.ui.pv&&(!seen||Date.now()-seen>20*60e3)){sel=c.day;tab='today'}}catch(e){}
+ RO=roMode();if(RO&&!QS.get('d'))tab='mem';if(QS.get('d')&&dayOf(+QS.get('d'))){sel=+QS.get('d');tab='today'}
+ if(c.live&&ST.ui.day&&ST.ui.day!==TC.iso[c.day]&&!ST.ui.pv){sel=c.day;tab='today'}
+ try{const seen=+lsGet(LK('seen'),'0');if(c.live&&!ST.ui.pv&&(!seen||Date.now()-seen>20*60e3)){sel=c.day;tab='today'}}catch(e){}
  render('saved');loadExtras();locFix();
  if(ST.cf.length)showConflict();
- poll();flush()}
+ poll(true);flush()}
 (function(){let x0=0,y0=0,t0=0,ok=false,pull=0;const P=()=>document.getElementById('pane');
 document.addEventListener('touchstart',e=>{const p=P();ok=!!p&&p.contains(e.target)&&!e.target.closest('.chips,input,textarea,.viewer,.ov')&&e.touches.length===1;if(!ok)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();pull=p.scrollTop<=0},{passive:true});
 document.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Date.now()-t0>700)return;
-if(pull&&dy>90&&Math.abs(dx)<50){toast('Syncing…');try{flush();poll()}catch(_){}return}
-if(Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
+if(pull&&dy>90&&Math.abs(dx)<50&&TC){toast('Syncing…');try{flush();poll(true)}catch(_){}return}
+if(Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
 (function(){let L=null;function mk(){if(L)return;L=document.createElement('label');L.className='hapt';L.innerHTML='<input type="checkbox" switch tabindex="-1" aria-hidden="true">';document.body.appendChild(L)}
 window.haptic=function(){try{mk();L.click()}catch(e){}try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}};
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,.chip,nav button')&&!e.target.closest('input'))window.haptic()},{passive:true})})();
@@ -967,6 +1164,6 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable&&!
 const pill=document.createElement('div');pill.className='offpill';pill.innerHTML='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M7.5 7.6A5.5 5.5 0 0 0 6.5 18H17"/><path d="M9.3 5.6A6 6 0 0 1 17.8 10 4 4 0 0 1 21 14"/></svg><span>Offline</span>';pill.title='Offline. Changes are saved on this phone and sync later.';pill.setAttribute('role','status');pill.setAttribute('aria-label','Offline. Changes are saved on this phone and sync later.');pill.hidden=navigator.onLine!==false;document.body.appendChild(pill);
 const up=()=>{pill.hidden=navigator.onLine!==false};window.addEventListener('online',up);window.addEventListener('offline',up)})();
 try{lsSet('an_badge','');if(navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}
-window.__app={get book(){return BOOK},get flights(){return flightsAll()},loadExtras,get ST(){return ST},get healed(){return healed},heal,flush,poll,itemsFor,sunTimes,spendChart,get sync(){return SYNC},get trip(){return TRIP}};
+window.__app={get tc(){return TC},get ro(){return RO},get book(){return BOOK},get flights(){return flightsAll()},loadExtras,get ST(){return ST},get healed(){return healed},heal,flush,poll,itemsFor,sunTimes,spendChart,get sync(){return SYNC},get trip(){return TRIP}};
 boot();
 })();

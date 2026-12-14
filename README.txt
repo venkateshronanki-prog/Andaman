@@ -1,2 +1,2 @@
-Andaman Trip app - upload ALL files in this folder (flat, no sub-folders) to a GitHub repo.
-Before use, put your Firebase projectId and apiKey into config.js (see the steps in chat).
+My Trips - upload ALL files in this folder (flat, no sub-folders except tools/) to the GitHub repo.
+config.js holds the Firebase projectId and apiKey. Trips are added with tools/mktrip.py.
