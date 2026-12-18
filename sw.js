@@ -1,7 +1,7 @@
 /* My Trips service worker: cache everything, serve from cache, refresh in the background. */
-const V='mt-v6';
+const V='mt-worlds-1';
 const OPT=['pdf.min.js','pdf.worker.min.js','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
-const CORE=['./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','app.css','app.js','payload.js','scenes.js','config.js','pdf.min.js','pdf.worker.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
+const CORE=['poster.js','leaflet.js','leaflet.css','travel.css','play.html','play.js','three.js','fun.ttf','b.ttf','./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','app.css','app.js','payload.js','scenes.js','config.js','pdf.min.js','pdf.worker.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);
  // the app itself must arrive whole, or this update waits for a better connection and the old version keeps working
  await Promise.all(CORE.filter(u=>!OPT.includes(u)).map(u=>c.add(new Request(u,{cache:'reload'}))));

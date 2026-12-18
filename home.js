@@ -142,7 +142,7 @@ function kindOf(x){const s=String(x||'').toLowerCase();
  if(/ferry|makruzz|nautika|jetty|boat|cruise/.test(s))return'ferry';if(/flight|airport|departs|land at/.test(s))return'plane';
  if(/beach|sand|swim|cove|lagoon/.test(s))return'beach';if(/museum|fort|temple|palace|jail|ruins|lighthouse|show/.test(s))return'sight';return'pin'}
 function summarise(def,src){const M=def.meta||{},id=String(def.id||M.id||'').replace(/[^\w-]/g,'');if(!id)return null;
- const days=(Array.isArray(def.days)?def.days:[]).filter(d=>d&&isoP(d.date)&&Number.isInteger(d.n)&&Array.isArray(d.items)).sort((a,b)=>a.date<b.date?-1:1);if(!days.length)return null;
+ const days=(Array.isArray(def.days)?def.days:[]).filter(d=>d&&isoP(d.date)&&Number.isInteger(d.n)).map(d=>Array.isArray(d.items)?d:{...d,items:[]}).sort((a,b)=>a.date<b.date?-1:1);if(!days.length)return null;
  const places={};const P=M.places||{};for(const k in P){const p=P[k];if(p&&isFinite(+p.la)&&isFinite(+p.lo))places[k]={n:String(p.n||k),la:+p.la,lo:+p.lo,st:String(p.st||''),sea:!!p.sea,country:String(p.country||'India')}}
  const legs=[];if(M.home&&places[M.home])legs.push(M.home);days.forEach(d=>(d.places||[]).forEach(k=>{if(places[k]&&legs[legs.length-1]!==k)legs.push(k)}));if(M.home&&places[M.home]&&legs[legs.length-1]!==M.home)legs.push(M.home);
  const book=(Array.isArray(def.book)?def.book:[]).filter(b=>b&&typeof b==='object');
@@ -273,25 +273,29 @@ function stInfo(t){const tday=todayIso();
 function metaBits(t){const b=[`${t.days.length} days`,`${t.local.photos} photo${t.local.photos===1?'':'s'}`,`${Object.keys(t.places).length} places`];if(t.status==='upcoming')b.push(`Packing ${packPct(t)}%`);return b}
 function stampFor(t){if(t.status!=='done')return'';const e=isoP(t.end);return `<span class="mstamp" aria-hidden="true">Completed<br><small>${MON[e.mo]} ${e.y}</small></span>`}
 /* Glide: big photo cards in a sideways carousel */
-function tripCard(t){const S=stInfo(t);
+function tripCard(t){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return posterCard(t);const S=stInfo(t);
  return `<a class="mtrip" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop"><span class="mpill ${S.cls}">${S.pill}</span>${t.sample?'<span class="mpill">Sample</span>':''}</div>${stampFor(t)}
   <div class="mbot"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div><div class="mgo"><span>${S.go}</span><i aria-hidden="true">→</i></div></div></a>`}
 /* Journal: editorial entries, photo above, serif title below */
-function cardEntry(t){const S=stInfo(t);
+function cardEntry(t){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return posterCard(t);const S=stInfo(t);
  return `<a class="mentry" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="meimg">${photos(t)}${stampFor(t)}${t.status!=='done'?`<span class="mpill ${S.cls}">${S.pill}</span>`:''}</div>
   <div class="metx"><small>${esc(fmtRange(t.start,t.end))}${t.sample?' · Sample':''}</small><h2>${esc(t.title)}</h2><p>${metaBits(t).join(' · ')}</p><span class="melink">${S.go} <i aria-hidden="true">→</i></span></div></a>`}
 /* Night Glass: bento tiles, the first one wide */
-function cardTile(t,hero){const S=stInfo(t);
+function cardTile(t,hero){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return posterCard(t);const S=stInfo(t);
  return `<a class="mtile2${hero?' hero':''}" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}">${photos(t)}<div class="mtop"><span class="mdot ${S.cls}">${S.short}</span>${t.sample?'<span class="mdot">Sample</span>':''}</div>
   <div class="mtb"><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2>${hero?`<div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div><span class="mgo2">${S.go} <i aria-hidden="true">→</i></span>`:''}</div></a>`}
 /* Pastel: a featured card, then compact rows */
-function cardFeat(t){const S=stInfo(t);
+function cardFeat(t){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return posterCard(t);const S=stInfo(t);
  return `<a class="mfeat" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="mfi">${photos(t)}<span class="mpill ${S.cls}">${S.pill}</span>${t.sample?'<span class="mpill r">Sample</span>':''}</div>
   <div class="mft"><div><small>${esc(fmtRange(t.start,t.end))}</small><h2>${esc(t.title)}</h2><div class="mmeta">${metaBits(t).map(x=>`<span>${x}</span>`).join('')}</div></div><i class="marr" aria-hidden="true">→</i></div></a>`}
-function cardRow(t){const S=stInfo(t);
+function cardRow(t){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return posterCard(t);const S=stInfo(t);
  return `<a class="mrowc" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="mthumb">${photos(t)}</div><div class="mrt"><small class="${S.cls}">${S.short}${t.sample?' · Sample':''}</small><b>${esc(t.title)}</b><span>${esc(fmtRange(t.start,t.end))} · ${t.days.length} days</span></div><i class="marr" aria-hidden="true">→</i></a>`}
 function tripMatches(t){if(TF==='live'&&t.status!=='live')return false;if(TF==='soon'&&t.status!=='upcoming')return false;if(TF==='done'&&t.status!=='done')return false;
  if(!TQ)return true;const q=TQ.toLowerCase();return (t.title+' '+t.short+' '+t.route+' '+Object.values(t.places).map(p=>p.n+' '+(p.st||'')).join(' ')+' '+t.days.map(d=>d.title).join(' ')).toLowerCase().includes(q)}
+function posterCard(t){
+ const i=TripArt.world(t.id,t.def?.meta),status=stInfo(t)
+ return `<a class="travelPoster" style="--base:${TripArt.colors[i][0]}" href="${esc(openUrl(t))}"><div aria-hidden="true">${t.local.collage.length?photos(t):TripArt.art(i)}</div><small>${esc(status.pill)} · ${t.days.length} days</small><strong>${esc(t.title)}</strong><span>${esc(fmtRange(t.start,t.end))}　→</span></a>`
+}
 function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
  const real=TRIPS.some(t=>!t.sample&&t.id!=='andaman');
  const list=TRIPS.filter(t=>(!t.sample||!real&&!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
