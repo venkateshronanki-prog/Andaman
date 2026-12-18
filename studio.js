@@ -40,25 +40,37 @@ window.Studio=(()=>{
   if(!el||!motion()||!el.animate)return
   el.animate([{opacity:.68},{opacity:1}],{duration:190,easing:'ease-out'})
  }
- let current=null,route=null
+ let current=null,route=null,leaving=false,unlock
+ function release(){clearTimeout(unlock);leaving=false}
+ // Some embedded browsers ignore traversals. Never leave controls locked.
+ function traverse(delta=-1){
+  if(leaving)return
+  leaving=true
+  unlock=setTimeout(release,900)
+  history.go(delta)
+ }
+ addEventListener('pageshow',release)
  function bindTabs(first,get,set){
   route={first,get,set}
-  if(history.state?.prefs)history.replaceState({page:get()},'')
+  if(history.state?.prefs)history.replaceState({page:get(),secondary:history.state.secondary},'')
   else if(!history.state?.page)history.replaceState({page:get()},'')
  }
  function navigate(page){
+  if(leaving)return false
   if(!route||current||!active()||page===route.get())return
   const {first,get}=route
-  if(page===first&&history.state?.secondary){history.back();return}
+  if(page===first&&history.state?.secondary){traverse();return}
   if(get()===first)history.pushState({page,secondary:true},'')
   else history.replaceState({page,secondary:history.state?.secondary},'')
  }
  function returnTab(){
+  if(leaving)return true
   if(!route||current||route.get()===route.first)return false
-  if(history.state?.secondary)history.back()
+  if(history.state?.secondary){traverse()}
   else{history.replaceState({page:route.first},'');route.set(route.first)}
   return true
  }
+ document.addEventListener("click",e=>{if(active()&&leaving){e.preventDefault();e.stopImmediatePropagation()}},true)
  function setup(body,close,initial=''){
   const sheet=body.parentNode,head=sheet.querySelector('h2')
   sheet.classList.add('studio')
@@ -76,13 +88,13 @@ window.Studio=(()=>{
    body.scrollTop=0;animate(selected||menu,reverse)
   }
   current={body,close,show}
-  if(!history.state?.prefs)history.pushState({prefs:'menu'},'')
+  if(!history.state?.prefs)history.pushState({...history.state,prefs:'menu'},'')
   show(initial)
-  back.onclick=()=>history.back()
+  back.onclick=backSheet
   body.addEventListener('click',e=>{
    const b=e.target.closest('button')
    if(!b)return
-   if(b.dataset.show){history.pushState({prefs:b.dataset.show},'');show(b.dataset.show);back.focus({preventScroll:true})}
+   if(b.dataset.show){history.pushState({...history.state,prefs:b.dataset.show},'');show(b.dataset.show);back.focus({preventScroll:true})}
    if(b.dataset.palette){
     MTP.set('mt_uitrip',b.dataset.palette)
     b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
@@ -93,14 +105,22 @@ window.Studio=(()=>{
    }
   })
  }
+ function backSheet(){
+  if(!current||leaving)return
+  if(current.body.dataset.section&&current.body.isConnected){
+   traverse()
+  }else current.close()
+ }
  function dismiss(){
   if(!current)return
   current=null
-  if(history.state?.prefs)history.go(history.state.prefs==='menu'?-1:-2)
+  if(history.state?.prefs){traverse(history.state.prefs==="menu"?-1:-2)}
  }
  addEventListener('popstate',e=>{
+  release()
+  resetSwipe()
   if(!current){
-   if(e.state?.prefs){document.querySelector(home?".mgear":".tripTools [data-a=settings]")?.click();if(e.state.prefs!=="menu")current?.show(e.state.prefs);return}
+   if(e.state?.prefs){history.replaceState({page:route?.get(),secondary:e.state.secondary},'');return}
    if(e.state?.page&&route&&e.state.page!==route.get()){
     route.set(e.state.page);animate(document.querySelector(home?'#mpane':'#pane'),true)
    }
@@ -121,21 +141,22 @@ window.Studio=(()=>{
   start=null
  }
  document.addEventListener('touchmove',e=>{
-  if(!start?.layer||!motion())return
+  if(!start?.layer)return
   const t=e.touches[0],dx=t.clientX-start.x,dy=t.clientY-start.y
   if(Math.abs(dy)>28&&Math.abs(dy)>Math.abs(dx)){resetSwipe();return}
-  if(dx>8){start.layer.style.transition='none';start.layer.style.translate=Math.min(62,dx*.32)+'px 0'}
- },{passive:true})
+  if(dx>8&&dx>Math.abs(dy)*2&&e.cancelable)e.preventDefault()
+  if(dx>8&&motion()){start.layer.style.transition='none';start.layer.style.translate=Math.min(62,dx*.32)+'px 0'}
+ },{passive:false})
  document.addEventListener('touchcancel',resetSwipe)
  document.addEventListener('touchend',e=>{
   if(!start)return
   const {x,y,layer,time}=start;resetSwipe()
   const t=e.changedTouches[0],dx=t.clientX-x
   if(dx<76||Math.abs(t.clientY-y)>Math.min(60,dx*.48)||Date.now()-time>850)return
-  if(layer&&current)history.back()
+  if(layer&&current)backSheet()
   else if(home)returnTab()
  },{passive:true})
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current?.body.isConnected){e.preventDefault();history.back()}})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current?.body.isConnected){e.preventDefault();backSheet()}})
  document.addEventListener('click',e=>{
   if(!active())return
   const b=e.target.closest('button,a,summary,input[type=checkbox]')

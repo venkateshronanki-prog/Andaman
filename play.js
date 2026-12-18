@@ -68,99 +68,15 @@ tail=group(pet,.91,1.43,-.49);for(let s of [-1,1])ball(tail,blue,s*.23,.29,0,.19
 }else if(w===3){
 ball(pet,white,0,.62,0,.84,.76,.76);ball(pet,white,0,1.61,0,.68);face(pet,1.63,.6)
 N(3,j=>ball(pet,ink,0,.43+j*.25,.75,.07))
-scarf=ball(pet,pink,0,1.11,0,.85,.16,.81);carrot=cone(pet,0xff7024,0,1.56,.84,.119,.43);carrot.rotation.x=1.57;hat=group(pet,0,2.04,0);ball(hat,0x6955cf,0,.13,0,.57,.5,.56);ball(hat,white,0,.63,0,.16);parts=[carrot,scarf,hat];parts.forEach(x=>x.visible=false)
+scarf=ball(pet,pink,0,1.11,0,.85,.16,.81);carrot=cone(pet,0xff7024,0,1.56,.84,.119,.43);carrot.rotation.x=1.57;hat=group(pet,0,2.04,0);ball(hat,0x6955cf,0,.13,0,.57,.5,.56);ball(hat,white,0,.63,0,.16);parts=[carrot,scarf,hat];
 }else{
 ball(pet,0x80cf2d,0,.59,0,.8,.63,.61);ball(pet,0xfdf090,0,.48,.35,.59,.47,.35);ball(pet,0x81d137,0,1.19,0,.96,.55,.68)
 for(let s of [-1,1]){ball(pet,0x81d137,s*.4,1.57,0,.36);ball(pet,0xfffee2,s*.36,1.55,.38,.26,.28,.22);ball(pet,green,s*.71,.25,.17,.37,.24,.41)}face(pet,1.47,.59)
 }
-const targets=[],labels=[['Left','Middle','Right'],['Left','Center','Right'],['Left','Top','Right'],['Carrot','Scarf','Hat'],['Pink','Gold','Mint']][w]
-for(let j=0;j<3;j++){
-let x=(j-1)*1.55,y=[.52,2.97,j===1?3.05:1.55,.73,.68][w],z=w===1||w===2?.9:1.61
-let g=group(root,x,y,z);targets.push(g);g.userData.y=y
-if(!w){cone(g,palette[j],0,0,0,.35,.54,.17);ball(g,gold,0,-.26,0,.14);ball(g,gold,0,.3,0,.1)}
-if(w===1)star(g,0,0,0,.31)
-if(w===2){let m=new T.MeshPhysicalMaterial({color:0x79ffff,transparent:true,opacity:.35,roughness:.1});put(g,new T.Mesh(new T.SphereGeometry(.46,24,18),m));ball(g,white,-.18,.23,.28,.08);ball(g,[0xff81ab,gold,0xedaaff][j],0,0,0,.23)}
-if(w===3){if(!j)cone(g,0xff7117,0,0,0,.17,.68).rotation.z=-.7;else if(j===1)ball(g,pink,0,0,0,.41,.15,.31);else{ball(g,0x6955cf,0,0,0,.32);ball(g,white,0,.32,0,.12)}}
-if(w===4)flower(g,0,0,0,palette[j])
-}
 const crown=group(pet,0,[2.28,1.55,1.98,2.83,2.07][w],.21);crown.visible=false
 N(5,j=>{if(w===4)flower(crown,(j-2)*.3,0,0,palette[j]).scale.setScalar(.68);else star(crown,(j-2)*.28,.21-.08*Math.abs(j-2),0,j===2?.23:.15)})
 const bits=N(45,i=>{let m=box(scene,palette[i%5],0,0,0,.09,.16,.05);m.visible=false;return m})
-let t=0,bounce=-5,burstTime=-5,yaw=0,tilt=0,score=0,won=false,chosen=[],demo=false,lit=-1,step=0
-const pattern=[d%3,(d+1+(d%2))%3,(d+2+(d%2))%3];if(w===4)pattern[2]=(pattern[1]+1)%3
-const say=x=>$('task').textContent=x
-function nextMove(){
- if(w===2||w===3)return d>1?(d+score)%3:labels.findIndex((_,j)=>!chosen.includes(j))
- return pattern[score]
-}
-function help(){
- const j=nextMove()
- $('gameName').textContent=name
- $('goal').textContent=quest
- $('steps').textContent=[
- 'Find the bouncing bell. Tap the button below it to ring it. Follow the next bell.',
- 'Move the kite to the spinning star. Tap Left, Center or Right to steer.',
- 'Tap a bubble to free its pearl. You can also tap the matching button.',
- 'Help Flurry get dressed. Tap a piece or its name to put it on.',
- 'Watch three flowers light up. Tap their colours in the same order. Watch replays the pattern.'
- ][w]
- $('example').innerHTML=labels.map((l,k)=>'<span class="'+(k===j?'first':'')+'">'+l+'</span>').join('')
- $('begin').textContent=w===4?'Watch the flowers':'Start with '+labels[j]
- $('guide').showModal()
-}
-$('hint').onclick=help
-$('begin').onclick=()=>{$('guide').close();yaw=tilt=0;if(w===4)showPattern();else update()}
-function update(){
-$('stars').textContent='★'.repeat(score)+'☆'.repeat(3-score)
-if(won)return
-say(['Ring '+labels[pattern[score]]+' next to call Momo.', 'Steer Pip’s kite to the glowing star.', 'Pop all three bubbles to find the pearls.', 'Tap a piece to dress Flurry.', 'Copy the flowers in the order they grow.'][w])
-$('actions').innerHTML=labels.map((v,j)=>'<button data-j="'+j+'">'+(chosen.includes(j)?'✓ ':'')+v+'</button>').join('')
-if((w===2||w===3)&&d>1)say((w===2?'Pop the ':'Find the ')+labels[(d+score)%3]+' next!');if(w===4)$('actions').innerHTML+='<button id="again">Watch</button>'
- const j=nextMove()
- const btn=$('actions').children[j]
- if(!demo&&btn){
- btn.classList.add('suggest')
- const v=labels[j]
- say(['Tap '+v+' to ring the bouncing bell.','Tap '+v+' to fly to the spinning star.','Tap '+v+' to pop the bubble.','Tap '+v+' to dress Flurry.','Tap '+v+' to copy the pattern.'][w])
- }
- chosen.forEach(i=>$('actions').children[i].disabled=true)
-}
-function showPattern(){
-if(demo||won)return;demo=true;score=0;update();say('Watch carefully…')
-pattern.forEach((v,j)=>{setTimeout(()=>{lit=v;ding(v);$('actions').children[v].classList.add('suggest');say((j+1)+' of 3 · '+labels[v])},j*850);setTimeout(()=>{lit=-1;$('actions').children[v].classList.remove('suggest')},j*850+620)})
-setTimeout(()=>{demo=false;update()},2550)
-}
-function burst(){bounce=burstTime=t;bits.forEach(m=>{m.visible=true;m.position.set(0,1,.4);m.userData.v=new T.Vector3((Math.random()-.5)*8,2+Math.random()*5,(Math.random()-.5)*5)})}
-function pick(j){
-if(won||demo||chosen.includes(j))return
-bounce=t;ding(j);if(w===1)kite.position.x=targets[j].position.x
-if([0,1,4].includes(w)&&j!==pattern[score]){
-if(w===4){score=0;update();say('Try again or tap Watch for a clue.')}
-else say(w?'Aim for the spinning star!':'Try the '+labels[pattern[score]]+' bell.')
-return}
-if(w===3&&d>1&&j!==(d+score)%3){say('Find the '+labels[(d+score)%3]+' first!');return}
-if(w===2&&d>1&&j!==(d+score)%3){say('Look for the '+labels[(d+score)%3]+' bubble!');return}
-if(w===2||w===3){chosen.push(j);targets[j].visible=false;if(w===3)parts[j].visible=true}
-score++;burst();update()
-if(score===3){
-won=true;$('hint').hidden=true;$('hint').style.display='none';localStorage[key]='1';crown.visible=true;[2,3,4,5].forEach((j,k)=>setTimeout(()=>ding(j),k*140))
-$('mission').textContent=reward+'!';say(['Lanterns over '+stops[d-1]+'!','A whole sky of kites!','The rainbow fish have arrived!','A snowflake parade for Flurry!','The fireflies are dancing!'][w])
-$('actions').innerHTML='<button onclick="location.reload()">Replay</button><a href="'+(url(w,d===stops.length?1:d+1))+'">'+(d===stops.length?'Day one':'Next day')+' →</a>'
-$('days').children[d-1].textContent='★ '+d
-}}
-$('actions').onclick=e=>{if(e.target.id==='again')showPattern();else if(e.target.dataset.j!=null)pick(+e.target.dataset.j)}
-update()
-if(!localStorage['intro-v2-'+w]){help();$('guide').addEventListener('close',()=>localStorage['intro-v2-'+w]='1',{once:true})}
-else if(w===4)showPattern()
-const cv=renderer.domElement,ray=new T.Raycaster()
-let down=null
-cv.onpointerdown=e=>{down=[e.clientX,e.clientY,yaw,tilt];cv.setPointerCapture(e.pointerId)}
-cv.onpointermove=e=>{if(down){yaw=down[2]+(e.clientX-down[0])*.012;tilt=Math.max(-.2,Math.min(.42,down[3]+(e.clientY-down[1])*.004))}}
-cv.onpointerup=e=>{if(!down)return;let click=Math.hypot(e.clientX-down[0],e.clientY-down[1])<10;down=null;if(!click)return
-ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
-let j=targets.findIndex(g=>g.visible&&ray.intersectObject(g,true).length)
-if(j>=0)pick(j);else if(ray.intersectObject(pet,true).length){burst();ding(4);if(!won){say(friend+' says hello!');setTimeout(()=>{if(!won&&!demo)update()},1200)}}else yaw=0}
-cv.onpointercancel=()=>down=null
+function burst(){burstTime=t;bits.forEach(m=>{m.visible=true;m.position.set(0,1,.4);m.userData.v=new T.Vector3((Math.random()-.5)*8,2+Math.random()*5,(Math.random()-.5)*5)})}
 const flakes=N(58,i=>ball(scene,w===3?white:w===4?0xffeb56:0xfff7da,rand()*14-7,rand()*10-5,rand()*5-3,.018+rand()*.035))
 const clock=new T.Clock()
 const parade=group(scene);parade.visible=false
@@ -183,19 +99,214 @@ if(w===3){g.position.set(2.18*cos(a),2.55-(v*1.35)%5,1.62*sin(a));g.rotation.z=v
 if(w===4){g.position.set(r*cos(a),.25+1.52*sin(v*1.3),1.9*sin(a));g.scale.setScalar(.75+.44*sin(v*5))}})
 }
 
+// One playfield unit maps to the same distance on both axes, even after rotation.
+const [game,tip]=[
+ ['Summit Dash','Tap to jump through the stars.'],
+ ['Cloud Rider','Tap to flap. Fly through the hoops!'],
+ ['Pearl Pop','Tap the floating pearls to pop them.'],
+ ['Snow Slalom','Drag left or right to ski between flags.'],
+ ['Lily Leap','Tap a glowing lily to hop onto it.']
+][w]
+const view=new T.OrthographicCamera(-4,4,4,-4,.1,80),arena=group(scene)
+view.position.z=18
+let t=0,burstTime=-5,playing=false,paused=false,won=false,score=0,combo=0
+let px,py,vy,aim,scale,cx,cy,elapsed,fromX,fromY,hop,goal=6+Math.min(4,d-1)
+const cv=renderer.domElement,book=$('worlds').onclick
+const stopMotion=parent.document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||parent.document.documentElement.dataset.motion==='off'
+function fit(){
+ resize()
+ const top=document.querySelector('header').getBoundingClientRect().bottom+4
+ const bottom=document.querySelector('footer').getBoundingClientRect().top-4
+ scale=Math.max(1,Math.min(innerWidth/8,(bottom-top)/7.4))
+ cx=innerWidth/2;cy=(top+bottom)/2
+ Object.assign(view,{left:-cx/scale,right:cx/scale,top:cy/scale,bottom:(cy-innerHeight)/scale})
+ view.updateProjectionMatrix()
+}
+onresize=fit
+// Build a reusable pool, so playing longer doesn't keep allocating geometry.
+const ring=(g,c,r)=>obj(g,new T.TorusGeometry(r,.09,8,36),c,0,0,0)
+const items=N([1,2,4,2,1][w],j=>{
+ const g=group(arena)
+ if(!w){star(g,0,0,0,.48);ring(g,white,.64)}
+ if(w===1){ring(g,gold,.94);star(g,0,0,0,.31,white)}
+ if(w===2){
+  ball(g,[0x6656d2,0x127cbb,0xc25199,0x008a93][j],0,0,0,.59)
+  ball(g,white,0,0,.23,.42);ball(g,white,-.32,.33,.41,.1)
+  ring(g,white,.59)
+ }
+ if(w===3){
+  for(const side of [-1,1]){
+   box(g,ink,side*1.08,0,0,.07,1.25,.07)
+   box(g,pink,side*1.32,.44,0,.52,.36,.08)
+  }
+  star(g,0,0,0,.32)
+ }
+ if(w===4){ball(g,green,0,0,0,.94,.49,.17);ring(g,0xffeb73,.93).scale.y=.56;flower(g,0,.14,.25,pink)}
+ return g
+})
+if(!w){
+ box(arena,base,0,-9.25,-.6,38,14,.6)
+ box(arena,land,0,-2.49,-.5,38,.3,.7)
+}
+if(w===3){
+ box(arena,0xc6e7ff,0,0,-1,38,28,.1)
+ for(const s of [-1,1])box(pet,blue,s*.47,-.04,0,.28,.16,1.65).rotation.x=.5
+}
+// Background silhouettes and foreground landmarks move at different speeds.
+const scenery=group(arena)
+if(w<2)ball(scenery,0xffdf76,2.32,2.66,-10,1.04,1.04,.15)
+if(w===0||w===1||w===2||w===4){
+ for(let i=-6;i<=6;i++){
+  const x=i*1.1,h=.9+rand()*1.65
+  if(!w){
+   cone(scenery,0x8f9bc7,x,-2.42,-6,1.6,h*2)
+   cone(scenery,white,x,-2.42+h*.75,-6,.425,h*.51)
+   ball(scenery,0x469883,x,-2.65,-3,1.1,h*.35,.43)
+  }else if(w===1){
+   box(scenery,i%2?0xe97166:0xffb969,x,-4.6,-5,1.05,h,.76)
+   cone(scenery,0xb12e57,x,-4.6+h/2,-5,.84,.65)
+   for(const s of [-1,1])box(scenery,white,x+s*.21,-4.9+h/2,-4.58,.18,.29,.05)
+  }else if(w===2){
+   ball(scenery,0x206cab,x,-5.52,-4,1.8,h*.7,.54)
+   for(const s of [-1,0,1])ball(scenery,i%2?0xff7782:0x36b499,x+s*.24,-4.55,-3,.12,h*.45,.15).rotation.z=-s*.32
+  }else{
+   ball(scenery,0x328b72,x,5.62,-5,1.35,h*.64,.56)
+   ball(scenery,0x88cc56,x,5.94,-4,.84,h*.62,.58)
+   ball(scenery,0x339878,x,-5.1,-4,1.22,h*.41,.58)
+   if(i%2)flower(scenery,x,-4.36,-3,0xff89b7)
+  }
+ }
+}
+if(w===3){
+ for(const side of [-1,1])for(let i=0;i<9;i++){
+  const x=side*(4.05+rand()*.55),y=i*1.55-6
+  cone(scenery,0x146c75,x,y,-.55,.64,1.52)
+  cone(scenery,white,x,y+.25,-.48,.5,1.15)
+ }
+}
+const trail=N(18,j=>ball(arena,w===3?0x91c6ee:white,0,0,-.3,.07))
+function positionItem(g,j,first){
+ const y=rand()*4-2
+ if(!w)g.position.set(3.5,-.24,0)
+ if(w===1)g.position.set(first?3+j*4.8:5.4,y,0)
+ if(w===2)g.position.set((j-1.5)*1.86,first?y:-3.5,0)
+ if(w===3)g.position.set(rand()*4.4-2.2,first?2.6+j*4.9:5.4,0)
+ if(w===4){
+  const a=Math.atan2(-py,-px)+(rand()-.5)*1.7
+  g.position.set(Math.max(-2.9,Math.min(2.9,px+3*cos(a))),Math.max(-2.45,Math.min(2.4,py+3*sin(a))),0)
+  if(Math.hypot(g.position.x-px,g.position.y-py)<1.8)g.position.x=px>0?-2:2
+ }
+ g.visible=true;g.userData.scored=false
+}
+function meter(){$('stars').textContent='★ '+score+' / '+goal}
+function startRound(){
+ playing=true;won=paused=crown.visible=parade.visible=false
+ score=elapsed=combo=aim=vy=0;hop=-1
+ px=[-2.35,-2.3,0,0,0][w];py=[-2.34,0,-3.42,-2.4,-2][w]
+ root.visible=false;arena.visible=true;arena.add(pet)
+ pet.scale.setScalar([.57,.7,.57,.5,.69][w])
+ document.body.classList.add('playing');clouds.forEach(c=>c.visible=w<2)
+ $('mission').textContent=game;$('task').textContent=tip;$('worlds').textContent='Pause'
+ items.forEach((g,j)=>positionItem(g,j,true));meter();fit()
+}
+function collect(g,j){
+ combo++;score++;meter();ding(score%6)
+ burst();bits.forEach((m,i)=>{m.position.copy(g.position);m.visible=!stopMotion&&i<16})
+ if(score>=goal){
+  playing=false;won=true;localStorage[key]='1'
+  root.visible=crown.visible=true;arena.visible=false;root.add(pet);pet.scale.setScalar(1)
+  document.body.classList.remove('playing');clouds.forEach(c=>c.visible=true)
+  $('mission').textContent=reward;$('stars').textContent='★★★'
+  $('task').textContent=friend+' collected all '+goal+' stars!'
+  $('worlds').textContent='★ Stars';$('days').children[d-1].textContent='★ '+d
+  $('actions').innerHTML='<button id="replay">Replay</button><a href="#'+(d%stops.length+1)+'">Next day →</a>'
+  $('replay').onclick=startRound;fit();return
+ }
+ if(w===2||w===4)positionItem(g,j,false)
+ else g.visible=false
+ $('task').textContent=combo>=3?'Amazing! '+combo+' in a row':tip
+}
+function pause(){
+ if(!playing||paused)return
+ paused=true;$('goal').textContent=game;$('steps').textContent=tip
+ $('resume').textContent='Resume';$('guide').showModal()
+}
+$('guide').onclose=()=>{paused=false;clock.getDelta()}
+$('resume').onclick=()=>$('guide').close()
+$('hint').onclick=()=>{$('goal').textContent=game;$('steps').textContent=tip;$('resume').textContent='Got it';$('guide').showModal()}
+$('worlds').onclick=()=>playing?pause():book()
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&!paused)pause()})
+function input(x,y){
+ if(!playing||paused)return
+ if(!w&&py<=-2.33)vy=7.8
+ if(w===1)vy=4.2
+ if(w===3)aim=Math.max(-3.35,Math.min(3.35,x))
+ if(w===2||w===4){
+  const j=items.findIndex(g=>g.visible&&Math.hypot(x-g.position.x,y-g.position.y)<Math.max(.93,24/scale))
+  if(j<0)return
+  if(w===2)collect(items[j],j)
+  else if(hop<0){hop=0;fromX=px;fromY=py}
+ }
+}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);input((e.clientX-cx)/scale,(cy-e.clientY)/scale)}
+cv.onpointermove=e=>{if(w===3&&cv.hasPointerCapture(e.pointerId))input((e.clientX-cx)/scale,0)}
+function advance(dt){
+ elapsed+=dt
+ if(!stopMotion)scenery.position.x=w<2?.54*sin(elapsed*.6):0
+ const speed=1+Math.min(.45,(score+d-1)*.035)
+ if(w<2){
+  vy-=dt*(w?7:13);py+=vy*dt
+  if(py< -2.34){py=-2.34;vy=0}
+  if(py>2.1){py=2.1;vy=Math.min(0,vy)}
+ }
+ if(w===2)px=2*sin(elapsed)
+ if(w===3)px+=(aim-px)*(1-Math.exp(-12*dt))
+ if(w===4&&hop>=0){
+  hop=Math.min(1,hop+dt*2.5)
+  const g=items[0]
+  px=fromX+(g.position.x-fromX)*hop;py=fromY+(g.position.y-fromY)*hop+.75*sin(Math.PI*hop)
+  if(hop===1){hop=-1;collect(g,0)}
+ }
+ if(!playing)return
+ for(const [j,g] of items.entries()){
+  const p=g.position
+  if(w<2)p.x-=dt*(w?2.05:2.95)*speed
+  if(w===2){p.y+=dt*(.72+j*.09)*speed;p.x=(j-1.5)*1.86+.28*sin(elapsed*2+j)}
+  if(w===3)p.y-=dt*2.3*speed
+  if(w===4&&hop<0)g.scale.setScalar(1+.06*sin(t*4))
+  if(g.visible&&((w<2&&Math.hypot(px-p.x,py+.55-p.y)<1)||(w===3&&Math.abs(px-p.x)<1&&Math.abs(py-p.y)<.55)))collect(g,j)
+  if(!playing)return
+  if(p.x< -4.5||p.y>4&&w===2||p.y< -4&&w===3){
+   if(g.visible){combo=0;$('task').textContent=tip}
+   positionItem(g,j,false)
+  }
+ }
+ pet.position.set(px,py,.7);pet.rotation.y=w<2?.5:0
+ pet.rotation.z=w===3?(px-aim)*.1:.06*sin(t*5)
+ trail.forEach((m,j)=>{
+  const f=(elapsed*.7+j/18)%1
+  m.position.set(w===0?3.9-f*7.8:w===3?(j%2?3.62:-3.62):3.6*sin(j*32),w===0?-2.51:w===3?3.6-f*7.2:f*7.2-3.6,-.4)
+ })
+}
+$('mission').textContent=friend+' · '+game;$('task').textContent=tip;meter()
+$('actions').innerHTML='<button id="begin">Play with '+friend+' ▶</button>'
+arena.visible=false
+$('begin').onclick=startRound
 function frame(){
-requestAnimationFrame(frame)
-let dt=Math.min(clock.getDelta(),.06);t+=dt
-root.rotation.y=yaw+.065*sin(t);root.rotation.x=tilt;root.position.y=-.45+.055*sin(t*1.6)
-pet.position.y=.45+(w===2?.23+.14*sin(t*2):0)+(won?.45*Math.abs(sin(t*4)):Math.max(0,1-(t-bounce)*1.7)*.7)
-pet.rotation.z=sin(t*(won?7:2))*(won?.18:.036);pet.rotation.y=won?Math.max(0,1-(t-burstTime)/1.4)*6.28:0
-eyes.forEach(m=>m.scale.y=t%3.6<.14?.012:.126)
-if(tail)tail.rotation.z=sin(t*3)*.4
-if(kite){kite.rotation.z=.23*sin(t*2);kite.position.y=2.41+.12*sin(t*3)}
-targets.forEach((g,j)=>{let glow=!won&&((w===0||w===1)&&pattern[score]===j||w===4&&lit===j||[2,3].includes(w)&&nextMove()===j)
-g.scale.setScalar(glow?1.35+.16*sin(t*7):1);g.position.y=g.userData.y+(glow?.27:0)+.08*sin(t*2+j);g.rotation.z=sin(t*3+j)*(glow?.38:.08);if(w===1)g.rotation.y=glow?t*3:0})
-clouds.forEach((g,i)=>g.position.x+=.09*dt*sin(t*.32+i))
-flakes.forEach((m,i)=>{m.position.y+=(w===3?-.65:.32)*dt;if(Math.abs(m.position.y)>5)m.position.y*=-.99;m.position.x+=sin(t+i)*dt*.12})
-bits.forEach(m=>{if(!m.visible)return;m.position.addScaledVector(m.userData.v,dt);m.userData.v.y-=10*dt;m.rotation.x+=dt*6;m.rotation.z+=dt*4;if(t-burstTime>1.8)m.visible=false})
-if(won)finale();renderer.render(scene,camera)}
+ requestAnimationFrame(frame)
+ const dt=Math.min(clock.getDelta(),.08)
+ if(paused){renderer.render(scene,view);return}
+ t+=dt
+ if(playing)advance(dt)
+ if(!playing){
+  root.rotation.y=stopMotion?0:.09*sin(t)
+  pet.position.set(0,.45+(won?.25*Math.abs(sin(t*4)):0),.45)
+  pet.rotation.set(0,0,.04*sin(t*2))
+  if(won&&!stopMotion)finale()
+ }
+ eyes.forEach(m=>m.scale.y=t%3.6<.14?.012:.126)
+ if(tail)tail.rotation.z=sin(t*3)*.4
+ bits.forEach(m=>{if(!m.visible)return;m.position.addScaledVector(m.userData.v,dt);m.userData.v.y-=10*dt;if(t-burstTime>1)m.visible=false})
+ renderer.render(scene,playing?view:camera)
+}
 frame()

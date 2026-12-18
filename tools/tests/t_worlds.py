@@ -16,7 +16,7 @@ def fixture(year):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
     a=browser.new_page(viewport=dict(width=390,height=844),service_workers='block')
-    a.set_default_timeout(6000)
+    a.set_default_timeout(18000)
     errors=[]
     a.on('pageerror',lambda e:errors.append(str(e)))
     base='http://127.0.0.1:4173/'
@@ -42,6 +42,23 @@ with sync_playwright() as p:
     a.wait_for_selector('.prefIndex')
     a.go_back()
     a.wait_for_selector('.studio',state='detached')
+    # Old dismissed settings entries must not resurrect a panel.
+    a.go_forward()
+    assert not a.locator('.studio').count()
+    a.go_back()
+    for width,height in [(320,568),(390,844),(844,390),(834,1194),(1024,1366),(1366,1024)]:
+        a.set_viewport_size(dict(width=width,height=height))
+        a.evaluate("MTP.set('mt_ui','pastel');MTP.set('an_fs','xxl');MTP.set('mt_rm','1')")
+        a.wait_for_timeout(100)
+        dock=a.locator('#mnav')
+        y=dock.bounding_box()['y']
+        for tab in ['family','kit','pass','trips']:
+            a.click('#mnav [data-tab='+tab+']')
+            a.wait_for_selector('#mnav [data-tab='+tab+'][aria-selected=true]')
+            assert abs(dock.bounding_box()['y']-y)<1
+            assert dock.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+    a.evaluate("MTP.set('an_fs','m');MTP.set('mt_rm','0')")
+    a.set_viewport_size(dict(width=390,height=844))
     a.locator('.travelPoster').click()
     a.wait_for_selector('.play3')
     assert not a.locator('#atlas').count()

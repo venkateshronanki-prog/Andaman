@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-roamkin-1';
+const CACHE='mt-roamkin-2';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -1296,7 +1296,8 @@ window.playDay=n=>{
  gameDay=n;stopMap()
  let f=$('game')
  if(!f){f=document.createElement('iframe');f.id='game';f.title='Little Explorers';document.body.appendChild(f);$('app').inert=true}
- f.src='play.html?day='+n
+ if(f.hasAttribute('src'))f.contentWindow.location.replace('play.html?day='+n)
+ else f.src='play.html?day='+n
 }
 window.closeGame=()=>{$('game')?.remove();$('app').inert=false;sel=DAYS[gameDay-1].n;tab='today';render()}
 function launchGame(){closeLayer();window.playDay(Math.max(1,DAYS.findIndex(x=>x.n===sel)+1))}
