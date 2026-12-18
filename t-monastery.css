@@ -1,4 +1,4 @@
-/* "Monastery" design: whitewashed walls, maroon robes, ochre, stone; a prayer-flag string along the top. */
+/* "Monastery" design : whitewashed walls, maroon robes, ochre, stone. */
 :root[data-skin="monastery"]{--bg:#F4EEE2;--card:#FFFCF5;--ink:#2B1D16;--soft:#6F5E50;--line:#E2D6C2;--accent:#8E2A1E;--accent-ink:#FFF7EA;--bar:#8E2A1E;
  --sky:#E3ECF7;--sky-s:#2E5E9E;--mint:#E2EEDD;--mint-s:#3D6B2E;--peach:#F7E1C8;--peach-s:#8A4F1E;--lav:#ECE4F0;--lav-s:#5A3E6E;--butter:#F6E7B8;--butter-s:#7A5A00;--rose:#F3DCD6;--rose-s:#8E2A1E;
  --ok:#3D6B2E;--warn:#7A5A00;--bad:#8E2A1E;--shadow:0 1px 0 rgba(43,29,22,.06),0 12px 26px -18px rgba(43,29,22,.4);--hi:rgba(255,255,255,.6);--glass:rgba(255,252,245,.94);
@@ -6,29 +6,58 @@
 @media (prefers-color-scheme:dark){:root[data-skin="monastery"]{--bg:#17110D;--card:#221913;--ink:#F1E6D6;--soft:#BBA894;--line:#3A2C22;--accent:#E07A5F;--accent-ink:#17110D;--bar:#3A140E;
  --sky:#1D2B3D;--sky-s:#A9C8F0;--mint:#1F2E1C;--mint-s:#A9D39A;--peach:#3A2818;--peach-s:#F0BE8A;--lav:#2C2233;--lav-s:#D2BEE3;--butter:#3A3014;--butter-s:#EFD27A;--rose:#3A1A16;--rose-s:#F0A090;
  --ok:#A9D39A;--warn:#EFD27A;--bad:#F0A090;--shadow:0 14px 28px -16px rgba(0,0,0,.75);--hi:rgba(255,255,255,.06);--glass:rgba(34,25,19,.95);color-scheme:dark}}
+/* ===== HIMALAYAN MANUSCRIPT: centred serif title, prayer flags, day picker drawn as an altitude profile, thangka-framed picture, roman-numeral days ===== */
 :root[data-skin="monastery"] body{background:var(--bg)}
-:root[data-skin="monastery"] #pane::before{content:'';display:block;height:16px;margin:2px -16px 4px;background:
- linear-gradient(90deg,#2E6FD8 0 20%,#FFFFFF 20% 40%,#D7263D 40% 60%,#1E9E5A 60% 80%,#F2C230 80% 100%) 0 0/100px 12px repeat-x;
- -webkit-mask:linear-gradient(#000 0 0) 0 0/100% 100%,repeating-linear-gradient(90deg,#000 0 16px,transparent 16px 20px);mask:repeating-linear-gradient(90deg,#000 0 16px,transparent 16px 20px);opacity:.9}
-:root[data-skin="monastery"] .top h1{font-weight:700;letter-spacing:-.01em}
-:root[data-skin="monastery"] .eyebrow{color:var(--accent);letter-spacing:.18em;font-weight:700}
-:root[data-skin="monastery"] .card{border-radius:6px;border:1px solid var(--line);border-top:4px solid var(--accent)}
-:root[data-skin="monastery"] .cover,:root[data-skin="monastery"] .hero{border-radius:4px;border:1px solid var(--line)}
-:root[data-skin="monastery"] .now{border-radius:4px;background:var(--accent);color:var(--accent-ink)}
-:root[data-skin="monastery"] .now .eyebrow,:root[data-skin="monastery"] .now .tm{color:color-mix(in srgb,var(--accent-ink) 78%,transparent)}
-:root[data-skin="monastery"] .now .bar i{background:#F2C230}
-:root[data-skin="monastery"] .chip{border-radius:4px;border:1px solid var(--line);background:var(--card);box-shadow:none}
-:root[data-skin="monastery"] .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-:root[data-skin="monastery"] .chip[aria-pressed="true"] span{color:var(--accent-ink)}
-:root[data-skin="monastery"] .btn{border-radius:4px}
-:root[data-skin="monastery"] .pill{border-radius:3px}
-/* timeline: carved stone tablets with an ochre time panel */
-:root[data-skin="monastery"] ol.tl{gap:8px}
-:root[data-skin="monastery"] .tl li{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 12px 12px 12px;box-shadow:var(--shadow)}
-:root[data-skin="monastery"] .tl .tt{font-family:var(--disp);font-weight:700;color:var(--accent);font-size:16px}
-:root[data-skin="monastery"] .tl li.cur{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
-:root[data-skin="monastery"] .tl li.done{opacity:.7}
-/* bottom bar: maroon robe band docked to the bottom edge, saffron active */
+:root[data-skin="monastery"] #pane{display:flex;flex-direction:column}
+:root[data-skin="monastery"] #pane>*{flex-shrink:0}
+:root[data-skin="monastery"] #pane::before{content:'';display:block;order:-9;height:18px;margin:0 -16px 6px;background:linear-gradient(90deg,#2E6FD8 0 20%,#F7F7F2 20% 40%,#D7263D 40% 60%,#1E9E5A 60% 80%,#F2C230 80% 100%) 0 0/110px 14px repeat-x;
+ -webkit-mask:repeating-linear-gradient(90deg,#000 0 18px,transparent 18px 22px);mask:repeating-linear-gradient(90deg,#000 0 18px,transparent 18px 22px)}
+:root[data-skin="monastery"] #pane>.mtback{order:-8;align-self:flex-start;border-radius:4px;background:transparent;border:1px solid var(--line)}
+:root[data-skin="monastery"] #pane>.top{order:-7;display:block;text-align:center;padding:6px 8px 16px}
+:root[data-skin="monastery"] #pane>.top .eyebrow{color:var(--accent);letter-spacing:.3em;font-size:11px}
+:root[data-skin="monastery"] #pane>.top h1{font-size:clamp(28px,8vw,38px);line-height:1.08;margin-top:6px;text-wrap:balance}
+:root[data-skin="monastery"] #pane>.top::after{content:'❖  ❖  ❖';display:block;margin-top:10px;color:#E3B23C;letter-spacing:.4em;font-size:12px}
+:root[data-skin="monastery"] #pane>.top .pill{margin-top:8px}
+:root[data-skin="monastery"] #pane>#stat{order:-5} :root[data-skin="monastery"] #pane>.install{order:-4}
+:root[data-skin="monastery"] #pane>.chips{order:-6}
+/* day picker as an altitude profile: each day a mountain as high as where we sleep */
+:root[data-skin="monastery"] .chips{align-items:flex-end;gap:4px;margin:0 -16px 10px;padding:8px 16px 0;border-bottom:3px solid var(--ink);min-height:118px}
+:root[data-skin="monastery"] .chip{flex:1 0 34px;min-width:34px;border:0;border-radius:0;padding:4px 0 6px;background:linear-gradient(180deg,#C9B8A0,#A88B6A);clip-path:polygon(50% 0,100% 22px,100% 100%,0 100%,0 22px);display:flex;flex-direction:column;justify-content:flex-end;color:#2B1D16;box-shadow:none}
+:root[data-skin="monastery"] .chip:nth-child(1){height:84px}
+:root[data-skin="monastery"] .chip:nth-child(2){height:84px}
+:root[data-skin="monastery"] .chip:nth-child(3){height:102px}
+:root[data-skin="monastery"] .chip:nth-child(4){height:96px}
+:root[data-skin="monastery"] .chip:nth-child(5){height:116px}
+:root[data-skin="monastery"] .chip:nth-child(6){height:116px}
+:root[data-skin="monastery"] .chip:nth-child(7){height:92px}
+:root[data-skin="monastery"] .chip:nth-child(8){height:74px}
+:root[data-skin="monastery"] .chip:nth-child(9){height:52px}
+:root[data-skin="monastery"] .chip b{font-size:15px} :root[data-skin="monastery"] .chip span{font-size:9px;color:#4A3426}
+:root[data-skin="monastery"] .chip[aria-pressed="true"]{background:linear-gradient(180deg,#B8453A,#8E2A1E);color:#FFF7EA}
+:root[data-skin="monastery"] .chip[aria-pressed="true"] span{color:#FFE7C2}
+:root[data-skin="monastery"] .chip.today{box-shadow:none;background:linear-gradient(180deg,#E3B23C,#B8862A)}
+/* thangka frame */
+:root[data-skin="monastery"] .cover,:root[data-skin="monastery"] .hero{border-radius:2px;border:10px solid #8E2A1E;outline:2px solid #E3B23C;outline-offset:-6px;box-shadow:var(--shadow)}
+:root[data-skin="monastery"] .cover .meta,:root[data-skin="monastery"] .hero .meta{text-align:center;background:var(--card)}
+:root[data-skin="monastery"] .card,:root[data-skin="monastery"] .glance{border-radius:2px;border:1px solid var(--line);border-top:3px solid var(--accent);background:var(--card)}
+:root[data-skin="monastery"] .now{border-radius:2px;background:var(--accent);color:var(--accent-ink);text-align:center}
+:root[data-skin="monastery"] .now .lbl{justify-content:center;gap:14px} :root[data-skin="monastery"] .now .eyebrow,:root[data-skin="monastery"] .now .tm{color:#FFE7C2} :root[data-skin="monastery"] .now .bar i{background:#F2C230} :root[data-skin="monastery"] .now .nx{background:rgba(255,255,255,.12);color:#FFF7EA} :root[data-skin="monastery"] .now .nx small{color:#FFE7C2}
+:root[data-skin="monastery"] .btn,:root[data-skin="monastery"] .pill{border-radius:2px}
+/* timeline: a manuscript, no boxes; times in small capitals with ornamental dividers */
+:root[data-skin="monastery"] ol.tl{gap:0}
+:root[data-skin="monastery"] .tl li{border:0;border-bottom:1px solid var(--line);padding:14px 2px;background:transparent;grid-template-columns:44px 1fr 34px}
+:root[data-skin="monastery"] .tl li .th{width:44px;height:44px;border-radius:50%;border:2px solid #E3B23C}
+:root[data-skin="monastery"] .tl .tt{font-family:var(--disp);font-variant:small-caps;letter-spacing:.06em;color:var(--accent);font-size:15px}
+:root[data-skin="monastery"] .tl .x{font-family:var(--disp);font-size:16.5px;line-height:1.35}
+:root[data-skin="monastery"] .tl li.cur{background:transparent;margin:0;padding:14px 2px;border-left:0;box-shadow:inset 3px 0 0 #E3B23C}
+:root[data-skin="monastery"] .tl li.cur .x{padding-left:6px}
+/* trip overview: roman numerals */
+:root[data-skin="monastery"] .dcards{counter-reset:d;gap:0}
+:root[data-skin="monastery"] .dc{counter-increment:d;grid-template-columns:52px 1fr;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 0}
+:root[data-skin="monastery"] .dc .th{display:none}
+:root[data-skin="monastery"] .dc::before{content:counter(d,upper-roman);font-family:var(--disp);font-size:26px;color:var(--accent);text-align:center;align-self:center}
+:root[data-skin="monastery"] .dc .tx{padding:0} :root[data-skin="monastery"] .dc .tx b{font-size:18px}
+/* bottom bar: maroon robe with saffron */
 :root[data-skin="monastery"] nav{background:#6E1F16;border-top:4px solid #E3B23C;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-:root[data-skin="monastery"] nav button{color:rgba(255,247,234,.72);border-radius:4px}
+:root[data-skin="monastery"] nav button{color:rgba(255,247,234,.72);border-radius:2px}
 :root[data-skin="monastery"] nav button[aria-selected="true"]{background:#E3B23C;color:#2B1D16;box-shadow:none}

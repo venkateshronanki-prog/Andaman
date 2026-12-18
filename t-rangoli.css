@@ -6,30 +6,64 @@
 @media (prefers-color-scheme:dark){:root[data-skin="rangoli"]{--bg:#1A0F27;--card:#241634;--ink:#FCEFD9;--soft:#C9B4CF;--line:#3A2650;--accent:#FF6FA2;--accent-ink:#1A0F27;--bar:#120A1C;
  --sky:#3A1A33;--sky-s:#FF9CC0;--mint:#173A30;--mint-s:#8FE3C1;--peach:#3E2615;--peach-s:#FFC08A;--lav:#2C2550;--lav-s:#C6B8FF;--butter:#3A3014;--butter-s:#FFDD73;--rose:#3E1A28;--rose-s:#FF9CC0;
  --ok:#8FE3C1;--warn:#FFDD73;--bad:#FF9CC0;--shadow:0 12px 26px -14px rgba(0,0,0,.7);--hi:rgba(255,255,255,.08);--glass:rgba(36,22,52,.94);color-scheme:dark}}
-:root[data-skin="rangoli"] body{background:var(--bg) radial-gradient(circle at 12px 12px,color-mix(in srgb,var(--accent) 16%,transparent) 1.6px,transparent 2px) 0 0/24px 24px}
-:root[data-skin="rangoli"] .top{border-bottom:0;position:relative;padding-bottom:18px}
-:root[data-skin="rangoli"] .top::after{content:'';position:absolute;left:0;right:0;bottom:4px;height:8px;background:radial-gradient(circle,var(--accent) 2.4px,transparent 3px) 0 50%/14px 8px repeat-x,radial-gradient(circle,#F2A900 2px,transparent 2.6px) 7px 50%/14px 8px repeat-x}
-:root[data-skin="rangoli"] .top h1{font-weight:700;letter-spacing:-.02em}
-:root[data-skin="rangoli"] .eyebrow{color:var(--accent);font-weight:700;letter-spacing:.14em}
-:root[data-skin="rangoli"] .card,:root[data-skin="rangoli"] .cover,:root[data-skin="rangoli"] .hero{border-radius:22px;border:2px dashed var(--line);box-shadow:var(--shadow)}
-:root[data-skin="rangoli"] .cover,:root[data-skin="rangoli"] .hero{border-style:solid;border-color:#F2A900}
-:root[data-skin="rangoli"] .now{border-radius:22px;background:linear-gradient(135deg,#2A1640,#4B2368);color:#FFF6E3}
-:root[data-skin="rangoli"] .now .eyebrow,:root[data-skin="rangoli"] .now .tm{color:#FFD24A}
-:root[data-skin="rangoli"] .now .bar i{background:#FFD24A}
-:root[data-skin="rangoli"] .chip{border-radius:999px;border:2px solid var(--line);background:var(--card)}
-:root[data-skin="rangoli"] .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-:root[data-skin="rangoli"] .chip[aria-pressed="true"] span{color:var(--accent-ink)}
-:root[data-skin="rangoli"] .btn{border-radius:999px}
+/* ===== FESTIVAL POSTER: full-bleed picture on top, title printed over it, kite-shaped day picker, dotted-string timeline ===== */
+:root[data-skin="rangoli"] body{background:var(--bg)}
+:root[data-skin="rangoli"] #pane{display:flex;flex-direction:column;padding-top:0}
+:root[data-skin="rangoli"] #pane>*{flex-shrink:0}
+:root[data-skin="rangoli"] #pane>.mtback{order:-5;position:absolute;z-index:3;top:12px;left:16px;margin:0;background:rgba(255,246,227,.92);color:#2A1640;box-shadow:0 6px 16px -8px rgba(0,0,0,.4)}
+:root[data-skin="rangoli"] #pane>.cover,:root[data-skin="rangoli"] #pane>.hero{order:-4;margin:0 -16px;border-radius:0;border:0;box-shadow:none;background:#FFB547}
+:root[data-skin="rangoli"] #pane>.cover .art,:root[data-skin="rangoli"] #pane>.hero .art{height:290px;position:relative}
+:root[data-skin="rangoli"] #pane>.cover .art::after,:root[data-skin="rangoli"] #pane>.hero .art::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(42,22,64,.88))}
+:root[data-skin="rangoli"] #pane>.cover .meta,:root[data-skin="rangoli"] #pane>.hero .meta{background:var(--bg);padding:16px 16px 6px;position:relative}
+:root[data-skin="rangoli"] #pane>.cover .meta::before,:root[data-skin="rangoli"] #pane>.hero .meta::before{content:'';position:absolute;left:0;right:0;top:-12px;height:12px;background:radial-gradient(circle at 12px 12px,var(--bg) 11px,transparent 12px) 0 0/24px 24px repeat-x}
+:root[data-skin="rangoli"] #pane>.cover .photo{top:14px;right:14px}
+:root[data-skin="rangoli"] #pane>.top{order:-3;margin:0;padding:0 0 18px;min-height:0;position:relative;z-index:2;color:#FFF6E3}
+:root[data-skin="rangoli"] #pane:has(>.cover)>.top{margin-top:-170px;color:#FFF6E3}
+:root[data-skin="rangoli"] #pane:not(:has(>.cover))>.top{padding-top:58px}
+:root[data-skin="rangoli"] #pane:not(:has(>.cover))>.top h1{color:var(--ink)!important;text-shadow:none!important}
+:root[data-skin="rangoli"] #pane:has(>.hero)>.top{order:-6;padding-top:64px;margin:0 -16px;padding-left:16px;padding-right:16px;background:#FFB547}
+:root[data-skin="rangoli"] #pane:has(>.hero)>.hero .art{height:200px}
+:root[data-skin="rangoli"] #pane>.top h1{font-size:clamp(30px,8.6vw,40px);line-height:1.02;font-weight:800;letter-spacing:-.03em;color:#FFF6E3;text-shadow:0 2px 18px rgba(42,22,64,.55)}
+:root[data-skin="rangoli"] #pane>.top .eyebrow{display:inline-block;background:#F2A900;color:#2A1640;padding:4px 10px;border-radius:999px;margin-bottom:8px;letter-spacing:.08em}
+:root[data-skin="rangoli"] #pane>.top .pill{background:#FFF6E3;color:#2A1640}
+:root[data-skin="rangoli"] #pane>.top::after{display:none}
+:root[data-skin="rangoli"] #pane>.install{order:-1}
+:root[data-skin="rangoli"] #pane>#stat{order:-2;margin-top:2px}
+/* day picker: kites on a string */
+:root[data-skin="rangoli"] .chips{gap:16px;padding:18px 26px 22px;background:linear-gradient(transparent 49%,color-mix(in srgb,var(--accent) 35%,transparent) 49% 51%,transparent 51%)}
+:root[data-skin="rangoli"] .chip{width:50px;height:50px;min-width:0;padding:0;border-radius:6px;transform:rotate(45deg);display:grid;place-items:center;border:2px solid #F2A900;background:var(--card);box-shadow:0 6px 14px -8px rgba(90,40,90,.6)}
+:root[data-skin="rangoli"] .chip>*{transform:rotate(-45deg)}
+:root[data-skin="rangoli"] .chip b{font-size:17px;line-height:1;margin-top:6px}
+:root[data-skin="rangoli"] .chip span{font-size:9px;margin-top:-14px;text-transform:uppercase;letter-spacing:.05em}
+:root[data-skin="rangoli"] .chip:nth-child(3n+2){border-color:var(--accent)} :root[data-skin="rangoli"] .chip:nth-child(3n){border-color:#4B3A9A}
+:root[data-skin="rangoli"] .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 10px 22px -8px var(--accent)}
+:root[data-skin="rangoli"] .chip[aria-pressed="true"] span{color:#fff}
+:root[data-skin="rangoli"] .chip.today{box-shadow:0 0 0 3px #F2A900}
+/* now card: a festival banner */
+:root[data-skin="rangoli"] .now{border-radius:0 26px 0 26px;background:var(--accent);color:#fff;border:0;box-shadow:0 14px 30px -14px var(--accent)}
+:root[data-skin="rangoli"] .now .eyebrow,:root[data-skin="rangoli"] .now .tm{color:#FFE08A}
+:root[data-skin="rangoli"] .now .nx{background:rgba(255,255,255,.16);color:#fff}:root[data-skin="rangoli"] .now .nx small{color:#FFE08A}
+:root[data-skin="rangoli"] .now .bar{background:rgba(255,255,255,.25)}:root[data-skin="rangoli"] .now .bar i{background:#FFD24A}
+:root[data-skin="rangoli"] .card,:root[data-skin="rangoli"] .glance{border-radius:0 22px 0 22px;border:2px dotted color-mix(in srgb,var(--accent) 40%,transparent);background:var(--card);box-shadow:none}
 :root[data-skin="rangoli"] .pill{border-radius:999px;font-weight:700}
-/* timeline: each item is a little kite on a string */
-:root[data-skin="rangoli"] ol.tl{gap:10px}
-:root[data-skin="rangoli"] .tl li{background:var(--card);border-radius:18px;padding:12px 12px 12px 14px;border-left:5px solid #F2A900;box-shadow:var(--shadow)}
-:root[data-skin="rangoli"] .tl li:nth-child(3n+2){border-left-color:var(--accent)}
-:root[data-skin="rangoli"] .tl li:nth-child(3n){border-left-color:#4B3A9A}
-:root[data-skin="rangoli"] .tl .tt{font-weight:700;color:var(--accent)}
-:root[data-skin="rangoli"] .tl li.done{opacity:.7}
-:root[data-skin="rangoli"] .tl li.cur{outline:3px solid color-mix(in srgb,var(--accent) 35%,transparent)}
-/* bottom bar: indigo sash docked to the bottom edge, marigold active */
+/* timeline: dots of a muggulu joining big round time badges */
+:root[data-skin="rangoli"] ol.tl{position:relative;gap:14px;padding-left:4px}
+:root[data-skin="rangoli"] ol.tl::before{content:'';position:absolute;left:30px;top:20px;bottom:20px;width:4px;background:radial-gradient(circle,var(--accent) 1.8px,transparent 2.2px) 0 0/4px 10px repeat-y}
+:root[data-skin="rangoli"] .tl li{grid-template-columns:60px 1fr 34px;padding:0;border:0;background:transparent;align-items:center}
+:root[data-skin="rangoli"] .tl li .th{order:0;width:60px;height:60px;border-radius:50%;border:3px solid #F2A900;box-shadow:0 0 0 5px var(--bg);position:relative;z-index:1}
+:root[data-skin="rangoli"] .tl li .x{background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)}
+:root[data-skin="rangoli"] .tl .tt{color:var(--accent);font-weight:800;font-size:15px}
+:root[data-skin="rangoli"] .tl li:nth-child(3n+2) .th{border-color:var(--accent)} :root[data-skin="rangoli"] .tl li:nth-child(3n) .th{border-color:#4B3A9A}
+:root[data-skin="rangoli"] .tl li.cur{background:transparent;margin:0;padding:0}
+:root[data-skin="rangoli"] .tl li.cur .x{background:#FFF0C2;outline:2px solid #F2A900}
+@media (prefers-color-scheme:dark){:root[data-skin="rangoli"] .tl li.cur .x{background:#3A2A14}}
+/* trip overview: big numbered festival tiles */
+:root[data-skin="rangoli"] .dcards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;counter-reset:d}
+:root[data-skin="rangoli"] .dc{grid-template-columns:1fr;border-radius:0 24px 0 24px;border:2px solid var(--line);position:relative;counter-increment:d}
+:root[data-skin="rangoli"] .dc .th{min-height:96px;height:96px}
+:root[data-skin="rangoli"] .dc .tx{padding:10px 12px 12px}
+:root[data-skin="rangoli"] .dc::before{content:counter(d);position:absolute;top:8px;left:8px;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#F2A900;color:#2A1640;font-weight:800}
+/* bottom bar: indigo sash */
 :root[data-skin="rangoli"] nav{background:#2A1640;border-top:3px solid #F2A900;border-radius:22px 22px 0 0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 :root[data-skin="rangoli"] nav button{color:rgba(255,246,227,.7)}
 :root[data-skin="rangoli"] nav button[aria-selected="true"]{background:#F2A900;color:#2A1640;box-shadow:none}

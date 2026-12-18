@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-v5';
+const CACHE='mt-v6';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -261,7 +261,7 @@ const txt=!n?'Nothing planned yet':(k===n?'All done. Enjoy the rest of the day.'
 return `<div class="glance"><div class="gl-n"><b>${k}</b>/${n}<span>done</span></div><div class="gl-t">${txt}</div><div class="gl-bs">${flightsAll().some(f=>f.day===sel)?'<button class="btn ghost gl-b" data-a="checkin">Check-in</button>':''}<button class="btn ghost gl-b" data-a="pack">Pack</button></div></div>`}catch(e){return''}}
 const TA_APP='https://www.tripadvisor.in/';
 const TA_PLACE={10:'Khopoli',11:'Andheri East Mumbai',12:'Port Blair',13:'Havelock Island',14:'Havelock Island',15:'Havelock Island',16:'Havelock Island',17:'Neil Island Andaman',18:'Port Blair',19:'Port Blair',20:'Port Blair'};
-function taCard(n){const p=TA_PLACE[n]||'Andaman',q=encodeURIComponent(p);
+function taCard(n){const p=(IS_AN?TA_PLACE[n]:(TC&&TC.ta&&TC.ta[n]))||(TC&&TC.region)||'Andaman',q=encodeURIComponent(p);
  return `<div class="card ta"><div class="eyebrow" style="margin-bottom:8px">Activities and food · ${esc(p)}</div><div class="tarow"><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20things%20to%20do" target="_blank" rel="noopener noreferrer">Things to do</a><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20restaurants" target="_blank" rel="noopener noreferrer">Where to eat</a><a class="btn ghost" data-ta="1" href="${TA_APP}" target="_blank" rel="noopener noreferrer">Open TripAdvisor</a></div></div>`}
 function viewToday(){
  const c=clock();if(sel==null||!dayOf(sel))sel=c.day;const d=dayOf(sel);const its=itemsFor(sel);const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}
@@ -750,7 +750,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='My Trips · build 19 Dec 2026 F';
+const BUILD='My Trips · build 19 Dec 2026 G';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;

@@ -1,29 +1,60 @@
-/* "Night cruise" design: midnight navy, neon cyan and pink, a ship's chart with dashed routes. */
+/* "Night cruise" design : midnight navy, neon cyan and pink, a ship's chart with dashed routes. */
 :root[data-skin="neon"]{--bg:#0A0E2A;--card:#131A45;--ink:#EEF2FF;--soft:#A3ACD9;--line:#26306A;--accent:#3FE0FF;--accent-ink:#06102A;--bar:#070A20;
  --sky:#16285A;--sky-s:#7FE9FF;--mint:#10363A;--mint-s:#7AF0C7;--peach:#3A1D3F;--peach-s:#FF9BD2;--lav:#231E5A;--lav-s:#C1B5FF;--butter:#3A3518;--butter-s:#FFE07A;--rose:#3D1530;--rose-s:#FF7FC1;
  --ok:#7AF0C7;--warn:#FFE07A;--bad:#FF7FC1;--shadow:0 14px 30px -14px rgba(0,0,0,.8),0 0 0 1px rgba(63,224,255,.06);--hi:rgba(255,255,255,.06);--glass:rgba(19,26,69,.94);
  --disp:'DM Sans',system-ui,sans-serif;--body:'DM Sans',-apple-system,system-ui,sans-serif;color-scheme:dark}
-:root[data-skin="neon"] body{background:radial-gradient(80% 40% at 100% 0,rgba(255,79,181,.22),transparent 60%),radial-gradient(70% 40% at 0 20%,rgba(63,224,255,.16),transparent 60%),linear-gradient(rgba(63,224,255,.05) 1px,transparent 1px) 0 0/100% 32px,var(--bg)}
-:root[data-skin="neon"] .top h1{font-weight:700;letter-spacing:-.03em;text-shadow:0 0 18px rgba(63,224,255,.45)}
-:root[data-skin="neon"] .eyebrow{color:#FF4FB5;letter-spacing:.2em;font-weight:700}
-:root[data-skin="neon"] .card,:root[data-skin="neon"] .cover,:root[data-skin="neon"] .hero{border-radius:18px;border:1px solid rgba(63,224,255,.25);background:linear-gradient(160deg,#16205A,#111640)}
-:root[data-skin="neon"] .now{border-radius:18px;background:linear-gradient(135deg,#1B2A7A,#3A1D6A);border:1px solid rgba(255,79,181,.4);box-shadow:0 0 28px -8px rgba(255,79,181,.5)}
-:root[data-skin="neon"] .now .bar i{background:linear-gradient(90deg,#3FE0FF,#FF4FB5)}
-:root[data-skin="neon"] .chip{border-radius:12px;background:transparent;border:1px solid var(--line);color:var(--soft)}
-:root[data-skin="neon"] .chip[aria-pressed="true"]{border-color:#3FE0FF;color:#3FE0FF;box-shadow:0 0 14px -2px rgba(63,224,255,.7),inset 0 0 10px -4px rgba(63,224,255,.8);background:rgba(63,224,255,.08)}
-:root[data-skin="neon"] .chip[aria-pressed="true"] span{color:#3FE0FF}
-:root[data-skin="neon"] .btn{border-radius:12px;box-shadow:0 0 18px -6px var(--accent)}
-:root[data-skin="neon"] .pill{border-radius:6px;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
-/* timeline: a ship's chart, dashed route line with glowing waypoints */
-:root[data-skin="neon"] ol.tl{position:relative;gap:12px;padding-left:18px}
-:root[data-skin="neon"] ol.tl::before{content:'';position:absolute;left:5px;top:8px;bottom:8px;border-left:2px dashed rgba(63,224,255,.45)}
-:root[data-skin="neon"] .tl li{position:relative;background:rgba(19,26,69,.85);border:1px solid var(--line);border-radius:14px;padding:12px}
-:root[data-skin="neon"] .tl li::after{content:'';position:absolute;left:-18px;top:16px;width:10px;height:10px;border-radius:50%;background:#0A0E2A;border:2px solid #3FE0FF;box-shadow:0 0 8px #3FE0FF}
+/* ===== BOARDING PASS + SHIP'S DASHBOARD: ticket header, letterbox hero, deck selector, waypoint timeline, swipeable day cards ===== */
+:root[data-skin="neon"] body{background:radial-gradient(80% 40% at 100% 0,rgba(255,79,181,.22),transparent 60%),radial-gradient(70% 40% at 0 20%,rgba(63,224,255,.16),transparent 60%),var(--bg)}
+:root[data-skin="neon"] #pane{display:flex;flex-direction:column}
+:root[data-skin="neon"] #pane>*{flex-shrink:0}
+:root[data-skin="neon"] #pane>.mtback{order:-6;background:transparent;color:#3FE0FF;border:1px solid rgba(63,224,255,.4)}
+:root[data-skin="neon"] #pane>.cover,:root[data-skin="neon"] #pane>.hero{order:-5;margin:0 -16px 0;border-radius:0;border:0;border-bottom:2px solid #FF4FB5;box-shadow:0 10px 30px -14px rgba(255,79,181,.7)}
+:root[data-skin="neon"] #pane>.cover .art,:root[data-skin="neon"] #pane>.hero .art{height:150px;position:relative}
+:root[data-skin="neon"] #pane>.cover .art::after,:root[data-skin="neon"] #pane>.hero .art::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px)}
+:root[data-skin="neon"] #pane>.cover .meta,:root[data-skin="neon"] #pane>.hero .meta{background:#0A0E2A;padding:10px 16px}
+/* ticket header */
+:root[data-skin="neon"] #pane>.top{order:-4;margin:16px 0 14px;padding:16px 16px 18px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#3A1D6A);position:relative;overflow:hidden;border:1px solid rgba(63,224,255,.35);display:block}
+:root[data-skin="neon"] #pane>.top::before,:root[data-skin="neon"] #pane>.top::after{content:'';position:absolute;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:var(--bg)}
+:root[data-skin="neon"] #pane>.top::before{left:-11px} :root[data-skin="neon"] #pane>.top::after{right:-11px}
+:root[data-skin="neon"] #pane>.top>div{border-bottom:2px dashed rgba(255,255,255,.25);padding-bottom:10px;margin-bottom:8px}
+:root[data-skin="neon"] #pane>.top .eyebrow{color:#FF4FB5;letter-spacing:.22em}
+:root[data-skin="neon"] #pane>.top .eyebrow::before{content:'BOARDING  ·  ';color:#3FE0FF}
+:root[data-skin="neon"] #pane>.top h1{font-size:26px;line-height:1.1;text-shadow:0 0 18px rgba(63,224,255,.45)}
+:root[data-skin="neon"] #pane>.top .pill{background:transparent;border:1px solid #3FE0FF;color:#3FE0FF}
+:root[data-skin="neon"] #pane>#stat{order:-3} :root[data-skin="neon"] #pane>.install{order:-2}
+/* deck selector */
+:root[data-skin="neon"] .chips{gap:0;border:1px solid var(--line);border-radius:14px;margin:0 0 14px;padding:4px;background:#070A20;overflow-x:auto}
+:root[data-skin="neon"] .chip{border:0;background:transparent;border-radius:10px;min-width:44px;padding:6px 8px;box-shadow:none}
+:root[data-skin="neon"] .chip b{font-family:ui-monospace,Menlo,monospace;font-size:17px;color:#7D87B8}
+:root[data-skin="neon"] .chip span{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#56608F}
+:root[data-skin="neon"] .chip[aria-pressed="true"]{background:rgba(63,224,255,.12);box-shadow:inset 0 -2px 0 #3FE0FF,0 0 16px -4px rgba(63,224,255,.6)}
+:root[data-skin="neon"] .chip[aria-pressed="true"] b,:root[data-skin="neon"] .chip[aria-pressed="true"] span{color:#3FE0FF}
+:root[data-skin="neon"] .chip.today b{color:#FF4FB5}
+/* HUD now card */
+:root[data-skin="neon"] .now{border-radius:18px;background:#070A20;border:1px solid #FF4FB5;box-shadow:0 0 30px -8px rgba(255,79,181,.6),inset 0 0 30px -12px rgba(255,79,181,.5)}
+:root[data-skin="neon"] .now .tm{font-family:ui-monospace,Menlo,monospace;font-size:22px;color:#3FE0FF;text-shadow:0 0 10px #3FE0FF}
+:root[data-skin="neon"] .now .bar{background:#1B2463;height:6px} :root[data-skin="neon"] .now .bar i{background:linear-gradient(90deg,#3FE0FF,#FF4FB5)}
+:root[data-skin="neon"] .now .nx{background:rgba(63,224,255,.08);color:var(--ink)}
+:root[data-skin="neon"] .card,:root[data-skin="neon"] .glance{border-radius:14px;border:1px solid rgba(63,224,255,.22);background:rgba(19,26,69,.9)}
+:root[data-skin="neon"] .btn{border-radius:10px;box-shadow:0 0 16px -6px var(--accent)}
+:root[data-skin="neon"] .pill{border-radius:6px;text-transform:uppercase;letter-spacing:.08em;font-size:10.5px}
+/* waypoint timeline */
+:root[data-skin="neon"] ol.tl{position:relative;gap:10px;padding-left:20px}
+:root[data-skin="neon"] ol.tl::before{content:'';position:absolute;left:6px;top:8px;bottom:8px;border-left:2px dashed rgba(63,224,255,.45)}
+:root[data-skin="neon"] .tl li{position:relative;background:rgba(19,26,69,.85);border:1px solid var(--line);border-radius:12px;padding:10px;grid-template-columns:44px 1fr 34px}
+:root[data-skin="neon"] .tl li .th{width:44px;height:44px;border-radius:10px}
+:root[data-skin="neon"] .tl li::after{content:'';position:absolute;left:-19px;top:16px;width:10px;height:10px;border-radius:50%;background:#0A0E2A;border:2px solid #3FE0FF;box-shadow:0 0 8px #3FE0FF}
 :root[data-skin="neon"] .tl li.done::after{background:#3FE0FF}
-:root[data-skin="neon"] .tl li.cur{border-color:#FF4FB5;box-shadow:0 0 18px -4px rgba(255,79,181,.6)}
+:root[data-skin="neon"] .tl li.cur{border-color:#FF4FB5;box-shadow:0 0 18px -4px rgba(255,79,181,.6);margin:0;padding:10px;background:rgba(58,29,106,.6)}
 :root[data-skin="neon"] .tl li.cur::after{border-color:#FF4FB5;box-shadow:0 0 10px #FF4FB5}
-:root[data-skin="neon"] .tl .tt{font-variant-numeric:tabular-nums;color:#3FE0FF;font-weight:700}
-/* bottom bar: dark deck docked to the bottom edge with a neon underline glow */
+:root[data-skin="neon"] .tl .tt{font-family:ui-monospace,Menlo,monospace;color:#3FE0FF}
+/* trip overview: swipe through day cards like cabin keycards */
+:root[data-skin="neon"] .dcards{display:flex;overflow-x:auto;gap:12px;margin:0 -16px;padding:4px 16px 14px;scroll-snap-type:x mandatory;scrollbar-width:none}
+:root[data-skin="neon"] .dcards::-webkit-scrollbar{display:none}
+:root[data-skin="neon"] .dc{flex:0 0 68%;grid-template-columns:1fr;grid-template-rows:150px auto;scroll-snap-align:start;border-radius:18px;border:1px solid rgba(63,224,255,.3);background:linear-gradient(170deg,#16205A,#0E133A)}
+:root[data-skin="neon"] .dc .th{min-height:150px} :root[data-skin="neon"] .dc .tx{padding:12px 14px 16px}
+:root[data-skin="neon"] .dc .tx small:first-child{font-family:ui-monospace,Menlo,monospace;color:#FF4FB5}
+/* bottom bar */
 :root[data-skin="neon"] nav{background:#070A20;border-top:1px solid rgba(63,224,255,.35);box-shadow:0 -10px 30px -16px rgba(63,224,255,.6);-webkit-backdrop-filter:none;backdrop-filter:none}
 :root[data-skin="neon"] nav button{color:#7D87B8}
 :root[data-skin="neon"] nav button[aria-selected="true"]{background:transparent;color:#3FE0FF;box-shadow:none;text-shadow:0 0 10px rgba(63,224,255,.8)}

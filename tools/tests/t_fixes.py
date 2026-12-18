@@ -30,7 +30,7 @@ async def main():
         chk('network back: the other trips come back', 'coorg-sample' in ids, ids)
         await A.click('[data-tab=family]'); await A.click('[data-a=settings]'); await A.wait_for_timeout(300)
         t = await A.evaluate("document.querySelector('.msb').innerText")
-        chk('Settings shows build and how many trips were found', 'build 19 Dec 2026 F' in t and '6 trips found' in t, t[-200:])
+        chk('Settings shows build and how many trips were found', 'build 19 Dec 2026 G' in t and '6 trips found' in t, t[-200:])
         await A.click('.mdone')
         # 2. edit a completed trip, then leave edit mode without hunting in Settings
         await A.click('[data-tab=trips]'); await A.wait_for_timeout(200)

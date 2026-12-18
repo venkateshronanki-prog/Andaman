@@ -1,4 +1,4 @@
-/* "Frost" design: icy whites and blues, frosted-glass cards, pine green, snowfall dots. */
+/* "Frost" design : icy whites and blues, frosted-glass cards, pine green, snowfall dots. */
 :root[data-skin="frost"]{--bg:#EAF2F9;--card:rgba(255,255,255,.82);--ink:#132B3A;--soft:#557083;--line:#CFDDEA;--accent:#2C6E8F;--accent-ink:#F4FAFF;--bar:#DCE9F4;
  --sky:#DCEBF7;--sky-s:#235A78;--mint:#DDEFE6;--mint-s:#2F5D4E;--peach:#F6E5D9;--peach-s:#8A4F2E;--lav:#E6E5F6;--lav-s:#4E4A8E;--butter:#F5EED0;--butter-s:#6F5A12;--rose:#F5E1E6;--rose-s:#8C3B52;
  --ok:#2F5D4E;--warn:#6F5A12;--bad:#8C3B52;--shadow:0 12px 30px -18px rgba(19,43,58,.35),inset 0 1px 0 rgba(255,255,255,.9);--hi:rgba(255,255,255,.9);--glass:rgba(244,250,255,.9);
@@ -6,26 +6,57 @@
 @media (prefers-color-scheme:dark){:root[data-skin="frost"]{--bg:#0B1620;--card:rgba(22,38,52,.86);--ink:#E6F1FA;--soft:#9DB4C6;--line:#22384A;--accent:#8FD0F2;--accent-ink:#0B1620;--bar:#0B1620;
  --sky:#16304A;--sky-s:#A8DBF7;--mint:#173328;--mint-s:#9BD8BC;--peach:#3A2A1E;--peach-s:#F0C29C;--lav:#25264A;--lav-s:#C4C1F5;--butter:#35301A;--butter-s:#EAD68A;--rose:#3A1F28;--rose-s:#F0A9BE;
  --ok:#9BD8BC;--warn:#EAD68A;--bad:#F0A9BE;--shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);--hi:rgba(255,255,255,.08);--glass:rgba(16,30,42,.92);color-scheme:dark}}
-:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.9) 1.4px,transparent 2px) 0 0/60px 60px,radial-gradient(circle at 50px 10px,rgba(255,255,255,.7) 1px,transparent 1.6px) 0 0/80px 70px,linear-gradient(180deg,#D3E5F3,var(--bg) 40%)}
-@media (prefers-color-scheme:dark){:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.35) 1.2px,transparent 1.8px) 0 0/60px 60px,linear-gradient(180deg,#102536,var(--bg) 40%)}}
-:root[data-skin="frost"] .top h1{font-weight:700;letter-spacing:-.025em}
-:root[data-skin="frost"] .eyebrow{color:var(--accent);letter-spacing:.16em}
-:root[data-skin="frost"] .card,:root[data-skin="frost"] .cover,:root[data-skin="frost"] .hero,:root[data-skin="frost"] .tl li{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(255,255,255,.7);border-radius:24px}
-:root[data-skin="frost"] .now{border-radius:24px;background:linear-gradient(160deg,#2C6E8F,#1B4C66);color:#F4FAFF}
-:root[data-skin="frost"] .now .eyebrow,:root[data-skin="frost"] .now .tm{color:#CFE7F7}
-:root[data-skin="frost"] .now .bar i{background:#FFFFFF}
-:root[data-skin="frost"] .chip{border-radius:20px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9)}
-:root[data-skin="frost"] .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-:root[data-skin="frost"] .chip[aria-pressed="true"] span{color:var(--accent-ink)}
-:root[data-skin="frost"] .btn{border-radius:18px}
-/* timeline: frosted glass panes with a snowflake for the current item */
-:root[data-skin="frost"] ol.tl{gap:10px}
-:root[data-skin="frost"] .tl li{background:var(--card);padding:12px;box-shadow:var(--shadow)}
-:root[data-skin="frost"] .tl li.cur{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+/* ===== WEATHER-APP GLASS: thin giant title over a snowy sky, segmented day control, frosted two-column tiles ===== */
+:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.9) 1.4px,transparent 2px) 0 0/60px 60px,radial-gradient(circle at 50px 10px,rgba(255,255,255,.7) 1px,transparent 1.6px) 0 0/80px 70px,linear-gradient(180deg,#9DC3E2 0,#CFE2F1 260px,var(--bg) 520px)}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.35) 1.2px,transparent 1.8px) 0 0/60px 60px,linear-gradient(180deg,#183A55,#0F2233 320px,var(--bg) 600px)}}
+:root[data-skin="frost"] #pane{display:flex;flex-direction:column}
+:root[data-skin="frost"] #pane>*{flex-shrink:0}
+:root[data-skin="frost"] #pane>.mtback{order:-8;align-self:flex-start;background:rgba(255,255,255,.45);color:var(--ink);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+:root[data-skin="frost"] #pane>.top{order:-7;display:block;text-align:center;padding:18px 0 10px}
+:root[data-skin="frost"] #pane>.top .eyebrow{color:var(--ink);opacity:.75;letter-spacing:.04em;text-transform:none;font-size:16px;font-weight:500}
+:root[data-skin="frost"] #pane>.top h1{font-weight:300;font-size:clamp(32px,9vw,44px);line-height:1.05;letter-spacing:-.03em;margin-top:4px}
+:root[data-skin="frost"] #pane>.top .pill{background:rgba(255,255,255,.55);margin-top:8px}
+:root[data-skin="frost"] #pane>.chips{order:-6}
+:root[data-skin="frost"] #pane>.now{order:-5}
+:root[data-skin="frost"] #pane>.cover{order:-4}
+:root[data-skin="frost"] #pane>#stat{order:-3} :root[data-skin="frost"] #pane>.install{order:-2}
+/* segmented control */
+:root[data-skin="frost"] .chips{gap:2px;margin:6px 0 14px;padding:4px;border-radius:18px;background:rgba(255,255,255,.4);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.7);overflow-x:auto}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .chips{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}}
+:root[data-skin="frost"] .chip{flex:1 0 40px;min-width:40px;padding:6px 2px;border:0;border-radius:14px;background:transparent;box-shadow:none}
+:root[data-skin="frost"] .chip b{font-weight:500;font-size:18px} :root[data-skin="frost"] .chip span{font-size:9.5px}
+:root[data-skin="frost"] .chip[aria-pressed="true"]{background:#fff;color:#132B3A;box-shadow:0 4px 14px -6px rgba(19,43,58,.4)}
+:root[data-skin="frost"] .chip[aria-pressed="true"] span{color:#557083}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .chip[aria-pressed="true"]{background:#8FD0F2;color:#0B1620}}
+/* the now card becomes the big weather-style panel */
+:root[data-skin="frost"] .now{border-radius:28px;background:rgba(255,255,255,.5);color:var(--ink);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border:1px solid rgba(255,255,255,.8);text-align:center}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .now{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}}
+:root[data-skin="frost"] .now .lbl{justify-content:center;gap:10px}
+:root[data-skin="frost"] .now .tm{font-size:40px;font-weight:200;letter-spacing:-.04em;color:var(--ink)}
+:root[data-skin="frost"] .now .big{font-weight:500}
+:root[data-skin="frost"] .now .bar i{background:#2F5D4E} :root[data-skin="frost"] .now .nx{background:rgba(255,255,255,.5)}
+:root[data-skin="frost"] .card,:root[data-skin="frost"] .cover,:root[data-skin="frost"] .hero,:root[data-skin="frost"] .glance{border-radius:26px;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border:1px solid rgba(255,255,255,.75);box-shadow:0 10px 30px -20px rgba(19,43,58,.5)}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .card,:root[data-skin="frost"] .cover,:root[data-skin="frost"] .hero,:root[data-skin="frost"] .glance{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}}
+:root[data-skin="frost"] .cover .art{height:150px}
+:root[data-skin="frost"] .btn{border-radius:16px}
+/* timeline: frosted tiles, two per row */
+:root[data-skin="frost"] ol.tl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:root[data-skin="frost"] .tl li{grid-template-columns:1fr auto;grid-template-rows:auto 1fr;gap:8px;padding:12px;border:1px solid rgba(255,255,255,.75);border-radius:22px;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);align-content:start}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .tl li{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}}
+:root[data-skin="frost"] .tl li .th{grid-column:1;grid-row:1;width:40px;height:40px;border-radius:14px}
+:root[data-skin="frost"] .tl li .acts{grid-column:2;grid-row:1;display:flex;gap:4px}
+:root[data-skin="frost"] .tl li .acts button{width:30px;height:30px}
+:root[data-skin="frost"] .tl li .x{grid-column:1/-1;grid-row:2;font-size:14px;line-height:1.3}
+:root[data-skin="frost"] .tl .tt{font-size:20px;font-weight:300;color:var(--ink);letter-spacing:-.02em;margin-bottom:2px}
+:root[data-skin="frost"] .tl li.cur{margin:0;padding:12px;background:#fff;box-shadow:0 0 0 3px #2F5D4E}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] .tl li.cur{background:rgba(143,208,242,.16)}}
 :root[data-skin="frost"] .tl li.cur .tt::after{content:' ❄'}
-:root[data-skin="frost"] .tl .tt{color:var(--accent);font-weight:700}
-:root[data-skin="frost"] .tl li.done{opacity:.66}
-/* bottom bar: a frosted shelf docked to the bottom edge, active tab in pine green */
+:root[data-skin="frost"] .tl li.done{opacity:.6}
+/* trip overview: 2-column photo tiles */
+:root[data-skin="frost"] .dcards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:root[data-skin="frost"] .dc{grid-template-columns:1fr;border-radius:22px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.55)}
+:root[data-skin="frost"] .dc .th{min-height:90px;height:90px} :root[data-skin="frost"] .dc .tx{padding:10px 12px 12px}
+/* bottom bar: frosted shelf */
 :root[data-skin="frost"] nav{background:rgba(244,250,255,.94);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border-top:1px solid rgba(255,255,255,.95);border-radius:26px 26px 0 0;box-shadow:0 -10px 30px -18px rgba(19,43,58,.4)}
 @media (prefers-color-scheme:dark){:root[data-skin="frost"] nav{background:rgba(16,30,42,.95);border-top-color:#22384A}}
 :root[data-skin="frost"] nav button{color:var(--soft)}

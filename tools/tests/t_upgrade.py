@@ -92,7 +92,7 @@ async def main():
         # SW: new cache only
         await A.wait_for_timeout(1500)
         keys = await A.evaluate("caches.keys()")
-        chk('old cache removed, new cache in use', 'mt-v5' in keys and 'an-v1' not in keys, keys)
+        chk('old cache removed, new cache in use', 'mt-v6' in keys and 'an-v1' not in keys, keys)
         chk('no page errors', not A.errs, A.errs)
     sys.exit(summary())
 asyncio.run(main())
