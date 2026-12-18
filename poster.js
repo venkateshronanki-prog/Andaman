@@ -4,7 +4,9 @@ function world(id,m){
  const k=m?.design?.skin||m?.heroScene
  return ({rangoli:1,kites:1,ship:2,neon:2,monastery:0,frost:3,snow:3,atlas:4})[k]??({'trip-27a':1,'trip-27b':2,'trip-27c':0,'trip-27d':3})[id]??4
 }
+const cache=[]
 function art(i){
+if(cache[i])return cache[i]
 let [dark,sky,sun,mid]=colors[i],s=43,R=()=> (s=s*16807%2147483647)/2147483647,N=(n,f)=>Array.from({length:n},(_,k)=>f(k)).join(''),P=(d,c)=>'<path fill="'+c+'" d="M'+d+'"/>',rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'
 let a=rect(0,0,1200,460,sky)+'<circle cx="877" cy="133" r="105" fill="'+sun+'"/>'
 a+=N(35,k=>rect(R()*1200,R()*175,R()*185,1+R()*4,sun+'66'))
@@ -30,7 +32,9 @@ if(i==1)a+=N(12,k=>'<g transform="translate('+(624+R()*490)+' '+(34+R()*178)+') 
 }
 if(i==3||i==4)a+=N(60,k=>{let x=R()*1200,h=100+R()*190;return P(x+' '+(460-h)+'l-35 '+h+'h70Z',dark)+P(x+' '+(460-h)+'l-19 85 19 -22 15 19Z',i==3?'#daeff1':'#428560')})
 if(i==0)a+=N(27,j=>'<g transform="translate('+(600+j*24)+' '+(22+104*Math.sin(j*.127))+') rotate('+(30*Math.cos(j*.127))+')">'+rect(0,0,26,2,dark)+P('0 0h21l-4 28 -19 -2Z',['#b42728','#fcb52d','#006d73','#fff0cb','#234974'][j%5])+'</g>')
-return '<svg viewBox="0 0 1200 460" preserveAspectRatio="xMaxYMid slice">'+a+'<filter id="g'+i+'"><feTurbulence baseFrequency=".52" numOctaves="3"/></filter><rect width="100%" height="100%" filter="url(#g'+i+')" opacity=".35" style="mix-blend-mode:overlay"/></svg>'
+// One reusable image per destination. Avoid per-frame turbulence and hundreds of live SVG nodes.
+const source='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460">'+a+'</svg>'
+return cache[i]='<svg aria-hidden="true" viewBox="0 0 1200 460" preserveAspectRatio="xMaxYMid slice"><image width="1200" height="460" href="data:image/svg+xml,'+encodeURIComponent(source)+'"/></svg>'
 }
 
 return {art,colors,world}
