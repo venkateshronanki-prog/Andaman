@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-v6';
+const CACHE='mt-studio-4';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -252,7 +252,7 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
  else h=`<b>Synced</b><span>Shared with your partner</span>`;
  el.innerHTML=h+`<span class="sbtns${/<button/.test(h)?'':' push'}"><button class="gear" data-a="search" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button class="sos" data-a="sos" aria-label="Emergency card">SOS</button>${!modern&&cfg()?'<button class="gear" data-a="settings" aria-label="Settings">⚙</button>':''}</span>`}
 const stat=()=>`<div class="stat" id="stat"></div>`;
-function goHome(){try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
+function goHome(){if(modern&&history.state?.secondary){if(document.referrer&&new URL(document.referrer).origin===location.origin&&/\/(index\.html)?$/.test(new URL(document.referrer).pathname))history.go(-2);else location.replace('index.html');return}try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
 window.goHome=goHome;
 const back=()=>`${modern?'<div class="tripTools">':''}<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>${modern?'<button type="button" data-a="settings" aria-label="Settings"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Settings</button></div>':''}`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
 
@@ -407,7 +407,7 @@ document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='pane'&&ST){ST
 function openLayer(html){const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(html);
  if(m){const t=m[1];html=html.slice(m[0].length);$('layer').innerHTML=`<div class="ov" id="ovl"><div class="sheet sh2" role="dialog" aria-modal="true" aria-label="${t.replace(/<[^>]*>/g,'').replace(/"/g,'&quot;')}"><div class="shh" id="shh"><i class="shg" aria-hidden="true"></i><h2>${t}</h2><button class="shdone" data-a="close">Done</button></div><div class="shb">${html}</div></div></div>`;return}
  $('layer').innerHTML=`<div class="ov" id="ovl"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
-function closeLayer(){$('layer').innerHTML='';if(ST&&ST.cf.length)showConflict()}
+function closeLayer(){if(modern)Studio.dismiss();$('layer').innerHTML='';if(ST&&ST.cf.length)showConflict()}
 function itemSheet(id){
  const isNew=!id;const d=dayOf(sel);const it=id?itemsFor(sel).find(x=>x.id===id):null;if(id&&!it){toast('That activity was removed');return}
  openLayer(`<h2>${isNew?'Add activity':'Edit activity'}</h2><div class="eyebrow">${dow(d)}</div>
@@ -496,10 +496,9 @@ ${modern?'':tools}
  <button class="btn ghost" data-a="fitreset" style="width:100%;margin-top:8px">Reset to standard position</button><p class="route" style="margin:6px 0 0">Stretch fills a blank strip under the bar. Lift raises the bar if it is cut off. Reset puts both back to the standard position and keeps them there.</p></div>
 `
  openLayer(`<h2>Settings</h2>
- ${modern?`<div class="toolsGroup"><h3>Trip tools</h3>
- <button class="btn" data-a="play3">✦ Play in 3D</button>
-${tools}</div>
- <div class="toolsGroup"><h3>Family & effects</h3>`:''}
+ ${modern?`<div class="prefHub"><div class="prefHero">${TripArt.art(worldIndex)}<div><small>TRIP SETTINGS</small><b>${esc(TC.title)}</b><span>${esc(TC.range)}</span></div></div>
+ <div class="fastTools"><button data-a="play3">${Studio.icon('play')}Play in 3D</button><button data-a="checkin">${Studio.icon('flight')}Check-in</button><button data-a="guide">${Studio.icon('guide')}Offline guide</button></div></div>
+ <section class="toolsGroup" data-panel="family" data-label="Family & effects" data-note="Kids, Mother mode, sounds and location">`:''}
 ${modern?'':sync+fit}
   ${realAfter()?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
   <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">${modern?'Add a daily theme, stars and playful notes to the itinerary.':`A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.`}</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
@@ -510,14 +509,16 @@ ${modern?'':sync+fit}
   <div class="swrow"><div><b>Match the plan to my location</b><p class="route" style="margin:2px 0 0">Uses your phone’s location to check you are where the day’s plan says. Never shared or saved anywhere except on this phone.</p></div><input class="sw" type="checkbox" switch data-a="locsw" ${locOn()?'checked':''} aria-label="Match the plan to my location"></div>
   <button class="btn ghost" data-a="kplay" style="width:100%">Play today\u2019s tune</button>
 
- ${modern?`</div><div class="toolsGroup"><h3>Display & navigation</h3>
- <a class="btn ghost" href="index.html#settings">App themes & accessibility ↗</a>`:''}
+ ${modern?`</section><section class="toolsGroup" data-panel="sliders" data-label="Layout & style" data-note="Design, type, spacing and motion">${Studio.choices()}<a class="btn ghost" href="index.html#settings">App themes & accessibility →</a></section>
+ <section class="toolsGroup" data-panel="screen" data-label="Display & navigation" data-note="Text size and bottom bar position">`:''}
  <div><div class="eyebrow" style="margin-bottom:8px">Text size (this phone)</div><div class="fsz" role="group" aria-label="Text size">${[['s','Small','14px'],['m','Normal','17px'],['l','Large','20px'],['xl','Extra large','23px'],...(modern?[['xxl','Largest','25px']]:[])].map(([k,l,s])=>`<button data-fs="${k}" aria-pressed="${k===curFs()}"><span style="font-size:${s};display:block">Aa</span><span style="font-size:11px">${l}</span></button>`).join('')}</div></div>
  ${IS_AN?'':'<!--'}<div><div class="eyebrow" style="margin-bottom:8px">Colour mode (this phone)</div><div class="pals" role="group" aria-label="Colour mode">${Object.keys(window.PALS).map(k=>`<button class="pal" data-pal="${k}" aria-pressed="${k===curPal()}"><i><b style="background:${window.PALS[k][1]}"></b><b style="background:${window.PALS[k][3]}"></b><b style="background:${window.PALS[k][2]}"></b></i>${window.PALS[k][0]}</button>`).join('')}</div></div>${IS_AN?'':'-->'}
-${modern?`${fit}</div><div class="toolsGroup"><h3>Sharing & connection</h3>${sync}</div>`:''}
+${modern?`${fit}</section><section class="toolsGroup" data-panel="cloud" data-label="Sharing & sync" data-note="Connection status and updates">${sync}</section><section class="toolsGroup" data-panel="lock" data-label="App & privacy" data-note="Device details and lock app">`:''}
  <div class="eyebrow" style="text-align:center;margin-top:10px;opacity:.6">${BUILD}</div>
  <div class="row"><a class="btn ghost" href="index.html" style="flex:1">Back to My Trips</a><button class="btn plain" data-a="close">Close</button></div><div class="row"><button class="btn plain" data-a="lock">Lock app (forget passphrase)</button></div>
- <p class="route" style="margin:0">Version 2 · ${DEV()}<br>${screenInfo()}</p>`)}
+ <p class="route" style="margin:0">Version 2 · ${DEV()}<br>${screenInfo()}</p>${modern?'</section>':''}`)
+ if(modern)Studio.setup(document.querySelector('.sheet .shb'),closeLayer)
+}
 async function checkConn(){const er=$('s-e');er.hidden=false;er.style.color='var(--ink)';er.textContent='Checking…';try{await api('GET','items',[['pageSize','1']]);SYNC.live=true;SYNC.denied=false;er.textContent='Connected. Sync is working.';flush();poll()}catch(e){er.style.color='var(--bad)';er.textContent=e&&e.code==='denied'?'Firebase refused the request. Check the rules and API key.':e&&e.code==='nocfg'?'Add the project ID and API key first.':'Could not reach Firebase. Check your connection.'}}
 
 /* ================= extras: maps, sun and weather, countdown, child tips, emergency, search, reminders, spending ================= */
@@ -1124,7 +1125,7 @@ document.addEventListener('click',e=>{
  }
  if(RO&&(b.dataset.k||b.dataset.edit||b.dataset.del||(b.dataset.c&&b.type==='checkbox')||['add','save','del','reset','undo','choose','rmph','addud','udren','udrenamego','udel','phchange','pvon','kitadd','kitgo','kitrm'].includes(a))){e.preventDefault();toast('This trip is saved as memories. Turn on Edit in Settings to change it.');return}
  if(b.dataset.ph&&RO){if(getPh(b.dataset.ph))photoView(b.dataset.ph,'',b.dataset.q||'Photo');return}
- if(b.dataset.t){tab=b.dataset.t;enter();render('saved');return}
+ if(b.dataset.t){if(modern)Studio.navigate(b.dataset.t);tab=b.dataset.t;enter();render('saved');return}
  if(b.dataset.d){sel=+b.dataset.d;enter();render('keep');return}
  if(b.dataset.pal){setPal(b.dataset.pal);return}
  if(b.dataset.sg){goSearch(b.dataset.sg);return}
@@ -1177,7 +1178,7 @@ document.addEventListener('click',e=>{
  else if(a==='savecfg'){const p=$('s-p').value.trim(),k=$('s-k').value.trim();if(p&&k){ST.cfg={projectId:p,apiKey:k};save();SYNC.denied=false;checkConn()}}
  else if(a==='check')checkConn();
  else if(a==='reload'){(async()=>{try{if(navigator.onLine===false){toast('You are offline. The app keeps working from this phone.');return}
- const c=await caches.open(CACHE);const L=['./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json'];try{const tr=await fetch('trips.json',{cache:'reload'});if(tr.ok)(await tr.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css)})}catch(x){}
+ const c=await caches.open(CACHE);const L=['studio.css','studio.js','./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json'];try{const tr=await fetch('trips.json',{cache:'reload'});if(tr.ok)(await tr.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css)})}catch(x){}
  try{const r=await fetch('docs.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(u=>L.push(u))}catch(x){}
  const first=await fetch('trip.html',{cache:'reload'});if(!first||!first.ok){toast('Could not reach the server. Nothing was changed.');return}
  await c.put('trip.html',first.clone());let bad=0;
@@ -1237,6 +1238,7 @@ function start(){
  RO=roMode();if(RO&&!QS.get('d'))tab='mem';if(QS.get('d')&&dayOf(+QS.get('d'))){sel=+QS.get('d');tab='today'}
  if(c.live&&ST.ui.day&&ST.ui.day!==TC.iso[c.day]&&!ST.ui.pv){sel=c.day;tab='today'}
  try{const seen=+lsGet(LK('seen'),'0');if(c.live&&!ST.ui.pv&&(!seen||Date.now()-seen>20*60e3)){sel=c.day;tab='today'}}catch(e){}
+ if(modern)Studio.bindTabs('today',()=>tab,v=>{tab=v;render('saved')})
  render('saved');loadExtras();locFix();setTimeout(sharpen,4000);
  if(ST.cf.length)showConflict();
  poll(true);flush()}
@@ -1244,7 +1246,7 @@ function start(){
 document.addEventListener('touchstart',e=>{const p=P();ok=!!p&&p.contains(e.target)&&!e.target.closest('#atlas,.film,.chips,input,textarea,.viewer,.ov')&&e.touches.length===1;if(!ok)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();pull=p.scrollTop<=0},{passive:true});
 document.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Date.now()-t0>700)return;
 if(pull&&dy>90&&Math.abs(dx)<50&&TC){toast('Syncing…');try{flush();poll(true)}catch(_){}return}
-if(x0<28&&dx>80&&Math.abs(dy)<70){goHome();return}
+if(x0<28&&dx>80&&Math.abs(dy)<70){if(!modern||!Studio.returnTab())goHome();return}
 if(x0>=28&&Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-home]');if(a){e.preventDefault();goHome()}},true);
 (function(){let y0=0,on=false,sh=null;document.addEventListener('touchstart',e=>{const hd=e.target.closest&&e.target.closest('#shh');if(!hd||e.touches.length!==1)return;sh=hd.closest('.sheet');on=true;y0=e.touches[0].clientY},{passive:true});
@@ -1269,6 +1271,7 @@ function initTravel(){
  if(IS_AN||!window.TripArt)return
  if(realAfter()){if(ST.syn.meta.travel)applyPlans();return}
  modern=true
+ document.documentElement.dataset.planner="1";Studio.apply()
  worldIndex=TripArt.world(TID,D.meta)
  const root=document.documentElement
  root.style.setProperty('--paper',['#f9d5b6','#ffe1a6','#dedcff','#cde9f8','#e2ebbc'][worldIndex])

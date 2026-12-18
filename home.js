@@ -11,7 +11,7 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-v6';
+const CACHE='mt-studio-4';
 const BUILD='My Trips · build 19 Dec 2026 G';
 
 /* ---------------- dates (device local) ---------------- */
@@ -256,7 +256,7 @@ function toast(m){const t=$('mtoast');t.textContent=m;t.hidden=false;clearTimeou
 function syncDot(){const e=$('msync');if(!e)return;const n=OB.length;e.className='msync '+(SY.denied?'bad':!navigator.onLine||!SY.live?'off':n?'wait':'ok');e.title=SY.denied?'Sharing is blocked':!navigator.onLine?'Offline, saved on this phone':n?n+' change'+(n>1?'s':'')+' waiting':'Shared with your partner'}
 function sheet(h,cls){let t='';const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(h);if(m){t=m[1];h=h.slice(m[0].length)}
  $('mlayer').innerHTML=`<div class="mov" id="mov"><div class="msheet ${cls||''}" role="dialog" aria-modal="true"${t?' aria-label="'+t.replace(/<[^>]*>/g,'').replace(/"/g,'&quot;')+'"':''}><div class="mshh" id="mshh"><i class="mgrab" aria-hidden="true"></i><h2>${t}</h2><button class="mdone" data-a="close">Done</button></div><div class="msb">${h}</div></div></div>`}
-function close(){$('mlayer').innerHTML=''}
+function close(){Studio.dismiss();$('mlayer').innerHTML=''}
 function render(keep){const p=$('mpane');const top=p.scrollTop;drawNav();try{({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()}catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
 let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimationFrame(softT);softT=requestAnimationFrame(()=>render(true))}
 const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="mhi">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}<button class="mgear" data-a="settings" aria-label="Settings"><span class="msync" id="msync"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>`;
@@ -333,12 +333,14 @@ function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHou
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
  if(posters)h+='</div>'
  h+=`<div id="mcards" class="mcar"></div>`;
- h+=`<div class="msec mqh"><h2>${ui==='journal'?'The ledger':'At a glance'}</h2></div><div class="mquick">${[['🧳',P.trips,'trips'],['🗓️',P.days,'days away'],['📷',P.photos,'photos'],['🧭',P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km travelled']].map(([e,v,l])=>`<div><em aria-hidden="true">${e}</em><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
+ const past=P.trips>0,upcoming=TRIPS.filter(t=>!t.sample&&t.status!=='done')
+ const metrics=past?[[P.trips,'Trips'],[P.days,'Days away'],[P.photos,'Photos'],[P.km.toLocaleString(),'km travelled']]:[[upcoming.length,'Trips'],[upcoming.reduce((n,t)=>n+t.days.length,0),'Days planned'],[upcoming.reduce((n,t)=>n+t.local.photos,0),'Photos'],[new Set(upcoming.flatMap(t=>Object.values(t.places||{}).map(p=>p.n))).size,'Places']]
+ h+=`<section class="travelTotals"><div class="statTitle"><h2>${past?'Travel highlights':'On the horizon'}</h2><button data-tab="pass">Passport →</button></div><div class="metrics">${metrics.map(([v,l],i)=>`<div><i>${Studio.icon(['flight','calendar','photo','route'][i])}</i><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`
  if(SHELF.length)h+=shelfHtml();
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
- h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi" aria-hidden="true">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, gives it a brand-new look and adds it here, on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
- if(posters&&installNeeded())h+='<div class="mcard">Use Share → Add to Home Screen for offline access. <button class="mlink" data-a="hint">Got it</button></div>'
- h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h;drawCards()}
+ h+=`<section class="journeyInvite"><div><small>NEXT ADVENTURE</small><h2>Where to next?</h2><p>Bring your itinerary into My Trips.</p><button data-a="import">＋ Import a trip file</button></div><aside aria-hidden="true">${TripArt.art(3)}</aside></section>`
+ if(installNeeded())h+=`<div class="installTip">${Studio.icon('screen')}<span>For offline access, tap Share → Add to Home Screen.</span><button data-a="hint" aria-label="Dismiss">×</button></div>`
+ $('mpane').innerHTML=h;drawCards()}
 
 /* ---------------- weekend road trips: ready-made plans that become a dated trip when you pick a weekend ---------------- */
 const WK_HOL=[['2027-03-26','Good Friday long weekend'],['2027-04-17','Mahavir Jayanti long weekend (Sat–Mon)']];
@@ -457,7 +459,7 @@ function ipick(){const pk=document.createElement('input');pk.type='file';pk.acce
    def.id=s.id;if((await seal(def)).length>700000){err('This trip file is too big to share between phones. Ask Claude to add it to the app instead.');return}
    F.trips.list=F.trips.list.filter(x=>x&&x.id!==s.id);F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+s.id,await seal(def));await change('trips');close();await refreshTrips();toast('Trip added: '+s.title)}
   catch(e){err('Could not read that file.')}};pk.click()}
-const SW_COL={paper:['#F5F0E6','#C64F33'],sepia:['#F1E6D2','#9C4A1F'],ink:['#14171D','#F07A5C'],mono:['#FFFFFF','#121212'],ocean:['#EDF3F5','#0E6E87'],coral:['#F6EFEA','#D44E2A'],midnight:['#1A1B1F','#FFFFFF'],ember:['#121214','#F26A2E'],aurora:['#0D1514','#2FD3B7'],violet:['#120F1A','#9B7BFF'],sky:['#E6F0F3','#2F7F95'],mint:['#E7F2EB','#2A7F5E'],blush:['#F7EAEC','#B84865'],dusk:['#17202A','#7FC4D6']};
+const SW_COL={orchid:['#f5e9f6','#873685'],cosmos:['#10152c','#ffbc68'],fjord:['#e3f2f4','#00607a'],sand:['#f7ecda','#b74521'],paper:['#F5F0E6','#C64F33'],sepia:['#F1E6D2','#9C4A1F'],ink:['#14171D','#F07A5C'],mono:['#FFFFFF','#121212'],ocean:['#EDF3F5','#0E6E87'],coral:['#F6EFEA','#D44E2A'],midnight:['#1A1B1F','#FFFFFF'],ember:['#121214','#F26A2E'],aurora:['#0D1514','#2FD3B7'],violet:['#120F1A','#9B7BFF'],sky:['#E6F0F3','#2F7F95'],mint:['#E7F2EB','#2A7F5E'],blush:['#F7EAEC','#B84865'],dusk:['#17202A','#7FC4D6']};
 const LOOKPV={
  journal:`<svg viewBox="0 0 120 92"><rect width="120" height="92" fill="#F5F0E6"/><rect x="8" y="7" width="40" height="3" fill="#8a8170"/><rect x="8" y="13" width="58" height="8" rx="1" fill="#1C2230"/><rect x="8" y="26" width="104" height="1" fill="#1C2230"/><rect x="8" y="31" width="104" height="44" rx="5" fill="#FFFDF8" stroke="#E6DDCC"/><rect x="8" y="31" width="104" height="24" rx="5" fill="#7B6CA8"/><rect x="83" y="34" width="24" height="9" rx="2" fill="#C64F33" transform="rotate(-8 95 38)"/><rect x="13" y="59" width="22" height="2.5" fill="#C64F33"/><rect x="13" y="64" width="62" height="5" rx="1" fill="#1C2230"/><rect x="0" y="80" width="120" height="12" fill="#FFFDF8"/><rect x="0" y="80" width="120" height=".8" fill="#E6DDCC"/><rect x="18" y="80" width="12" height="2" fill="#C64F33"/><circle cx="24" cy="86" r="2.4" fill="#1C2230"/><circle cx="48" cy="86" r="2.4" fill="#9a9387"/><circle cx="72" cy="86" r="2.4" fill="#9a9387"/><circle cx="96" cy="86" r="2.4" fill="#9a9387"/></svg>`,
  glide:`<svg viewBox="0 0 120 92"><defs><linearGradient id="pg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6f8fa8"/><stop offset="1" stop-color="#c9a27c"/></linearGradient></defs><rect width="120" height="92" fill="#EFEFEF"/><rect x="8" y="8" width="44" height="7" rx="2" fill="#121212"/><rect x="8" y="20" width="70" height="7" rx="3.5" fill="#fff"/><rect x="8" y="32" width="78" height="46" rx="9" fill="url(#pg1)"/><rect x="90" y="32" width="30" height="46" rx="9" fill="#a88d74"/><rect x="14" y="66" width="66" height="8" rx="4" fill="rgba(255,255,255,.45)"/><circle cx="76" cy="70" r="3" fill="#fff"/><rect x="0" y="80" width="120" height="12" rx="6" fill="#141414"/><circle cx="26" cy="86" r="4.5" fill="#fff"/><circle cx="50" cy="86" r="2" fill="#8F8F94"/><circle cx="72" cy="86" r="2" fill="#8F8F94"/><circle cx="94" cy="86" r="2" fill="#8F8F94"/></svg>`,
@@ -472,21 +474,25 @@ function a11yHtml(){const P=window.MTP;if(!P)return'';const fs=P.get('an_fs','m'
  return `<div class="mset"><small class="meye">Accessibility</small><div><b style="font-size:.9em">Text size</b><div class="mfs" role="group" aria-label="Text size">${[['s','A','15px'],['m','A','17px'],['l','A','19px'],['xl','A','22px'],['xxl','A','25px']].map(([k,l,z])=>`<button data-fs="${k}" aria-pressed="${fs===k}" aria-label="Text size ${k.toUpperCase()}"><span style="font-size:${z}">${l}</span></button>`).join('')}</div></div>
  <div class="mcard" style="padding:4px 14px">${P.A11Y.map(([k,a,l])=>`<label class="mswr"><span><b>${esc(l)}</b><small>${esc(notes[k]||'')}</small></span><input type="checkbox" data-a11y="${k}" ${P.get(k,'0')==='1'?'checked':''}></label>`).join('')}</div>
  <p class="mnote" style="margin:0">These apply to this phone only, on the home screen and inside every trip.</p></div>`}
-function settingsSheet(){const c=cfg();sheet(`<h2>Settings</h2>
- ${lookHtml()}
- ${a11yHtml()}
+function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
+ <div class="prefHub"><div class="prefHero">${TripArt.art(0)}<div><small>MY TRIPS</small><b>${esc(MTP.UI[MTP.cur().ui].name)}</b><span>${esc(MTP.UI[MTP.cur().ui].themes[MTP.cur().eff])} · ${esc(document.documentElement.dataset.layout)}</span></div></div></div>
+ <section data-panel="look" data-label="Appearance" data-note="Looks, themes and trip colours">${lookHtml()}</section>
+ <section data-panel="sliders" data-label="Layout & style" data-note="Posters, type, spacing and motion">${Studio.choices()}</section>
+ <section data-panel="type" data-label="Accessibility" data-note="Text size, contrast and controls">${a11yHtml()}</section>
+ <section data-panel="cloud" data-label="Sharing & storage" data-note="Sync, saved data and app version">
  <div class="mcard"><small class="meye">Sharing</small><div>${!c?'Not set up':SY.denied?'Blocked. Check the Firebase rules.':SY.live?'Connected. Family, Kit and documents are shared with your partner.':'Offline right now. Changes are saved here and sent later.'}</div>${OB.length?`<small>${OB.length} change${OB.length>1?'s':''} waiting to send</small>`:''}</div>
  <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Reload latest version</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
  <p class="mnote">${esc(BUILD)} · ${TRIPS.length} trip${TRIPS.length===1?'':'s'} found · sync ${SY.live?'working':SY.denied?'refused':'waiting'}</p>${(()=>{let L=[];try{L=JSON.parse(lsGet('mt_log','[]')||'[]')}catch(e){}return L.length?`<details class="mcard" style="padding:10px 14px"><summary class="mnote" style="margin:0">Recent problems (${L.length})</summary><pre style="white-space:pre-wrap;font-size:11px;margin:8px 0 0">${esc(L.join('\n'))}</pre></details>`:''})()}
- <div class="mrow"><button class="mbtn plain" data-a="lock">Lock (forget passphrase)</button></div>`);
+ </section><section data-panel="lock" data-label="Privacy" data-note="Lock this device"><p>Locking removes the saved passphrase from this device. You’ll need it to reopen your trips.</p><button class="mbtn plain" data-a="lock">Lock app</button></section>`);
+ Studio.setup(document.querySelector('.msheet .msb'),close,section);
  storeInfo()}
-function refreshSheetLook(){const s=document.querySelector('.msheet .msb');if(!s)return;const t=s.scrollTop;settingsSheet();const n=document.querySelector('.msheet .msb');if(n)n.scrollTop=t}
+function refreshSheetLook(){const s=document.querySelector('.msheet .msb');if(!s)return;const t=s.scrollTop;settingsSheet(s.dataset.section);const n=document.querySelector('.msheet .msb');if(n)n.scrollTop=t}
 async function storeInfo(){try{const e=$('mstore');if(!e)return;let t='';if(navigator.storage&&navigator.storage.estimate){const s=await navigator.storage.estimate();t=Math.round((s.usage||0)/1048576)+' MB used'+(s.quota?' of about '+Math.round(s.quota/1048576/1024*10)/10+' GB available':'')}
  let pers='';try{if(navigator.storage&&navigator.storage.persisted)pers=(await navigator.storage.persisted())?' · protected from automatic clean-up':''}catch(x){}
  e.textContent=(t||'Not available on this browser')+pers}catch(x){}}
 async function reloadLatest(){if(!navigator.onLine){toast('You are offline. Everything keeps working from this phone.');return}
- try{const c=await caches.open(CACHE);const L=['./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json','sw.js'];
+ try{const c=await caches.open(CACHE);const L=['studio.css','studio.js','./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json','sw.js'];
   try{const r=await fetch('docs.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(u=>L.push(u))}catch(x){}
   try{const r=await fetch('trips.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css);(x&&x.docs||[]).forEach(d=>L.push(d))})}catch(x){}
   const first=await fetch('index.html',{cache:'reload'});if(!first||!first.ok){toast('Could not reach the server. Nothing was changed.');return}
@@ -498,7 +504,7 @@ async function reloadLatest(){if(!navigator.onLine){toast('You are offline. Ever
 document.addEventListener('click',async e=>{try{
  if(e.target.id==='mov'){close();return}
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
- if(b.dataset.tab){TAB=b.dataset.tab;render();return}
+ if(b.dataset.tab){Studio.navigate(b.dataset.tab);TAB=b.dataset.tab;render();return}
  if(b.dataset.fs){window.MTP.set('an_fs',b.dataset.fs);document.querySelectorAll('.mfs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render(true);return}
  if(b.dataset.ui){window.MTP.set('mt_ui',b.dataset.ui);render(true);refreshSheetLook();return}
  if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
@@ -550,7 +556,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
 async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}if(migrateKit()){if(F.kit.at)await change('kit');else await saveLocal('kit')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
- await buildTrips(false);render();if(location.hash==='#settings'){history.replaceState(null,'',location.pathname+location.search);settingsSheet()}refreshTrips();pull().finally(()=>anImport());flush();
+ await buildTrips(false);render();Studio.bindTabs('trips',()=>TAB,v=>{TAB=v;render()});if(location.hash==='#settings'){history.replaceState(null,'',location.pathname+location.search);settingsSheet()}refreshTrips();pull().finally(()=>anImport());flush();
  // first time on a live or just-finished trip day: offer the trip directly
  try{if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
