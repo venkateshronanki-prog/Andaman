@@ -20,7 +20,7 @@ async def main():
         await A.reload(); await A.wait_for_timeout(2000)
         chk('offline: My Trips opens from the phone', await A.evaluate("!!document.querySelector('#mcards a')"), await A.evaluate("document.body.innerText.slice(0,200)"))
         chk('offline: small Offline badge shows', await A.evaluate("!document.getElementById('moff').hidden"))
-        await A.click('#mcards a'); await A.wait_for_selector('nav button', timeout=10000); await A.wait_for_timeout(800)
+        await A.click('#mcards a[href*=andaman]'); await A.wait_for_selector('nav button', timeout=10000); await A.wait_for_timeout(800)
         chk('offline: Andaman memories open', 'Imagicaa' in await A.evaluate("document.getElementById('pane').innerText"))
         await A.evaluate("document.querySelector('[data-t=book]').click()"); await A.wait_for_timeout(300)
         await A.evaluate("document.querySelector('[data-doc]').click()"); await A.wait_for_timeout(2500)

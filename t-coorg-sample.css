@@ -11,7 +11,7 @@
 :root[data-trip="coorg-sample"] .eyebrow{color:var(--accent);letter-spacing:.16em}
 :root[data-trip="coorg-sample"] .mtback{color:var(--accent)}
 /* nav: a floating dark leaf */
-:root[data-trip="coorg-sample"] nav{position:relative;margin:0 12px calc(10px + var(--sab));border-radius:28px;border:0;background:var(--ink);box-shadow:0 18px 40px -14px rgba(0,0,0,.45);padding:6px}
+:root[data-trip="coorg-sample"] nav{border:0;border-radius:24px 24px 0 0;background:var(--ink);box-shadow:0 -10px 30px -18px rgba(0,0,0,.45)}
 :root[data-trip="coorg-sample"] nav button{color:color-mix(in srgb,var(--bg) 70%,transparent)}
 :root[data-trip="coorg-sample"] nav button[aria-selected="true"]{background:var(--bg);color:var(--ink);box-shadow:none}
 /* day chips become date tiles */

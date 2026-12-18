@@ -8,7 +8,7 @@ async def main():
             pg = await E.phone(clock=ms)
             await setkey(pg, E.url)
             await pg.goto(E.url); await pg.wait_for_selector('#mcards a', timeout=15000); await pg.wait_for_timeout(400)
-            await pg.click('#mcards a[href*="coorg-sample"]'); await pg.wait_for_selector('nav button', timeout=15000); await pg.wait_for_timeout(900)
+            await pg.goto(E.url + 'trip.html?t=coorg-sample'); await pg.wait_for_selector('nav button', timeout=15000); await pg.wait_for_timeout(900)
             await pg.screenshot(path=SHOTS + f'/sample_{name}.png')
             t = await pg.evaluate("document.getElementById('pane').innerText")
             chk(name+': sample trip opens with its own design', await pg.evaluate("!!document.getElementById('tripcss')&&getComputedStyle(document.body).backgroundColor") , '')

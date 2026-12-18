@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-v4';
-const BUILD='My Trips · build 18 Dec 2026 E';
+const CACHE='mt-v5';
+const BUILD='My Trips · build 19 Dec 2026 F';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -74,7 +74,9 @@ async function loadLocal(){for(const k of FKEYS){try{const s=await dget('mytrips
  try{const p=await dget('mytrips','kv','f_put');if(p&&typeof p==='object')SY.put=p}catch(e){}
  const ks=(await dkeys('mytrips','ph')).filter(k=>k.startsWith('vault-'));for(const k of ks){const v=await dget('mytrips','ph',k);if(typeof v==='string')VPH[k]=v}
  heal()}
-function migrate(){let ch=false;if(!F.fam.migr1){F.fam.people.forEach(p=>{if(p&&p.name==='Kiana’s mum'){p.name='Prathyusha';ch=true}});F.fam.migr1=1;if(ch)F.fam.edited=F.fam.edited||0}return ch}
+function migrate(){let ch=false;if(!F.fam.migr1){F.fam.people.forEach(p=>{if(p&&p.name==='Kiana’s mum'){p.name='Prathyusha';ch=true}});F.fam.migr1=1;if(ch)F.fam.edited=F.fam.edited||0}
+ if(!F.fam.migr2){F.fam.people.forEach(p=>{if(p&&p.role==='expecting'){p.role='adult';delete p.due;ch=true}});F.fam.migr2=1;ch=true}return ch}
+function migrateKit(){if(F.kit.migr2)return false;const n=F.kit.templates.length;F.kit.templates=F.kit.templates.filter(t=>!t||t.id!=='t-baby');F.kit.migr2=1;return true}
 function heal(){if(!Array.isArray(F.fam.people))F.fam.people=[];F.fam.people=F.fam.people.filter(p=>p&&typeof p==='object'&&typeof p.name==='string');
  if(!Array.isArray(F.kit.templates))F.kit.templates=[];F.kit.templates=F.kit.templates.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.items));
  if(!F.vault.docs||typeof F.vault.docs!=='object')F.vault.docs={};for(const k in F.vault.docs){const d=F.vault.docs[k];if(!d||typeof d!=='object')delete F.vault.docs[k]}if(!Array.isArray(F.trips.list))F.trips.list=[];if(!Array.isArray(F.hidden.ids))F.hidden.ids=[]}
@@ -120,11 +122,10 @@ const SEED_KIT=[
  {id:'t-beach',name:'Beach and islands',items:['SPF 50 sunscreen','Hats and sunglasses','Swimwear and rash guards','Water shoes and towels','Kid-size snorkel goggles','Wet bag for damp clothes','Light jacket for cold ferries']},
  {id:'t-kids',name:'Kids on the go',items:['Snacks for the early starts','Wipes and sanitiser','A change of clothes in hand luggage','Favourite toy, book or tablet','Headphones','Water bottle','Light jacket']},
  {id:'t-preg',name:'Pregnancy travel kit',items:['Prenatal vitamins and prescriptions','Antenatal records and the doctor’s number','ORS and dry snacks for queasy moments','Sanitiser','Comfortable shoes with grip','A small cushion for the back','Sealed water bottle']},
- {id:'t-baby',name:'Baby on board (0 to 12 months)',items:['Diapers (one for every 2 hours, plus extra)','Wipes and a changing mat','Feeding: bottles, formula or nursing cover','Burp cloths and bibs','Two changes of clothes','Swaddle and a light blanket','Baby carrier or sling','Sun hat and mosquito net','Baby medicines as advised by the doctor','Favourite toy or teether']},
  {id:'t-tech',name:'Tech',items:['Power bank','Chargers and cables','Phone holder for the cab','Offline maps downloaded','Headphones']},
  {id:'t-city',name:'City break',items:['Comfortable walking shoes','Small day bag','Umbrella','Light layers','Reusable water bottle']}];
 function seed(){let s=false;if(!F.kit.templates.length&&!F.kit.at){F.kit.templates=SEED_KIT.map(t=>Object.assign({},t,{items:t.items.slice()}));s='kit'}
- if(!F.fam.people.length&&!F.fam.at){F.fam.people=[{id:'p1',name:'Venkatesh',role:'adult'},{id:'p2',name:'Prathyusha',role:'expecting'},{id:'p3',name:'Kiana',role:'child'}];F.fam.seeded=1;F.fam.migr1=1;s=s?'both':'fam'}
+ if(!F.fam.people.length&&!F.fam.at){F.fam.people=[{id:'p1',name:'Venkatesh',role:'adult'},{id:'p2',name:'Prathyusha',role:'adult'},{id:'p3',name:'Kiana',role:'child'}];F.fam.seeded=1;F.fam.migr1=1;s=s?'both':'fam'}
  return s}
 
 /* ---------------- trips ---------------- */
@@ -152,10 +153,14 @@ async function andamanSummary(){let P=null;try{P=JSON.parse(td.decode(await open
  const book=P?P.book:[];return Object.assign({},AN,{src:'built-in',days:(P?P.days:[]).map(d=>({n:d.n,date:'2026-10-'+String(d.n).padStart(2,'0'),title:d.title,its:d.items.map(i=>({id:i.id,t:i.t,x:i.x}))})),
   flights:book.filter(b=>b.k==='Flight').length,ferries:book.filter(b=>b.k==='Ferry').length,hotels:new Set(book.filter(b=>b.k==='Stay').map(b=>String(b.t).split(',')[0])).size,paid:book.reduce((a,b)=>a+(+b.amt||0),0)})}
 function fetchT(u,o,ms){const c=window.AbortController?new AbortController():null;const t=setTimeout(()=>{try{c&&c.abort()}catch(e){}},ms||6000);return fetch(u,Object.assign({},o||{},c?{signal:c.signal}:{})).finally(()=>clearTimeout(t))}
+let SHELF=[];
 async function loadRepoTrips(net){const out=[];let L=null;
  if(net!==false){try{const r=await fetchT('trips.json',{cache:'no-cache'},6000);if(r.ok)L=await r.json()}catch(e){}}
  if(!Array.isArray(L)){try{const c=await dget('mytrips','kv','trips_json');if(Array.isArray(c))L=c}catch(e){}}else dset('mytrips','kv','trips_json',L);
  for(const e of(L||[])){if(!e||!e.id||!e.file)continue;const id=String(e.id).replace(/[^\w-]/g,'');let def=null;
+  if(e.shelf){let sh=null;if(net!==false)try{const r=await fetchT(e.file,{},8000);if(r.ok){sh=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(Array.isArray(sh))await dset('mytrips','kv','shelf',await seal(sh))}}catch(x){}
+   if(!Array.isArray(sh)){try{const c=await dget('mytrips','kv','shelf');if(typeof c==='string')sh=await unseal(c)}catch(x){}}
+   if(Array.isArray(sh))SHELF=sh.filter(t=>t&&t.tpl&&t.id&&Array.isArray(t.days));continue}
   if(net!==false)try{const r=await fetchT(e.file,{},8000);if(r.ok){def=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(def){def.id=def.id||id;await dset('mytrips','kv','tripdef:'+id,await seal(def))}}}catch(x){}
   if(!def){try{const s=await dget('mytrips','kv','tripdef:'+id);if(typeof s==='string')def=await unseal(s)}catch(x){}}
   try{if(def){def.id=def.id||id;if(e.css&&def.meta){def.meta.design=Object.assign({},def.meta.design||{},{css:e.css})}const s=summarise(def,'repo');if(s){if(e.sample)s.sample=1;out.push(s)}}}catch(x){}}
@@ -288,7 +293,8 @@ function cardRow(t){const S=stInfo(t);
 function tripMatches(t){if(TF==='live'&&t.status!=='live')return false;if(TF==='soon'&&t.status!=='upcoming')return false;if(TF==='done'&&t.status!=='done')return false;
  if(!TQ)return true;const q=TQ.toLowerCase();return (t.title+' '+t.short+' '+t.route+' '+Object.values(t.places).map(p=>p.n+' '+(p.st||'')).join(' ')+' '+t.days.map(d=>d.title).join(' ')).toLowerCase().includes(q)}
 function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
- const list=TRIPS.filter(t=>(!t.sample||!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
+ const real=TRIPS.some(t=>!t.sample&&t.id!=='andaman');
+ const list=TRIPS.filter(t=>(!t.sample||!real&&!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
  const ui=(window.MTP&&window.MTP.cur().ui)||'journal';
  if(!list.length){el.className='mcards';el.innerHTML=`<div class="mcard mempty">${TQ?'No trip matches “'+esc(TQ)+'”.':'Nothing here yet.'}</div>`;return}
  if(ui==='journal'){el.className='mfeed';el.innerHTML=list.map(cardEntry).join('')}
@@ -308,10 +314,33 @@ function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHou
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
  h+=`<div id="mcards" class="mcar"></div>`;
  h+=`<div class="msec mqh"><h2>${ui==='journal'?'The ledger':'At a glance'}</h2></div><div class="mquick">${[['🧳',P.trips,'trips'],['🗓️',P.days,'days away'],['📷',P.photos,'photos'],['🧭',P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km travelled']].map(([e,v,l])=>`<div><em aria-hidden="true">${e}</em><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
+ if(SHELF.length)h+=shelfHtml();
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
  h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi" aria-hidden="true">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, gives it a brand-new look and adds it here, on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
  h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h;drawCards()}
 
+/* ---------------- weekend road trips: ready-made plans that become a dated trip when you pick a weekend ---------------- */
+const WK_HOL=[['2027-03-26','Good Friday long weekend'],['2027-04-17','Mahavir Jayanti long weekend (Sat–Mon)']];
+function wkPlanned(tid){return TRIPS.filter(t=>t.src==='import'&&t.id.indexOf(tid+'-')===0)}
+function shelfHtml(){return `<div class="msec"><h2>Weekend road trips</h2><span>ready to go</span></div><div class="mshelf">${SHELF.map(w=>{const M=w.meta||{},pl=wkPlanned(w.id).filter(t=>t.status!=='done');
+  return `<div class="mwk"><div class="mwkart">${(window.SCENES||{})[M.heroScene]||''}</div><div class="mwkb"><small>${esc(w.nd+' days · best '+(w.best||''))}</small><b>${esc(M.title||'')}</b><span>${esc(w.note||'')}</span>
+  ${pl.length?pl.map(t=>`<div class="mwkp"><a href="${esc(openUrl(t))}">Planned: ${esc(fmtRange(t.start,t.end))}</a><button class="mlink" data-a="wkdel" data-id="${esc(t.id)}">Remove</button></div>`).join(''):''}
+  <button class="mbtn ghost" data-a="wkpick" data-id="${esc(w.id)}">${pl.length?'Pick another weekend':'Pick a weekend'}</button></div></div>`}).join('')}</div>`}
+function nextSats(n){const out=[];const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+((6-d.getDay()+7)%7||7));for(let i=0;i<n;i++){out.push(d.toISOString().slice(0,10));d.setDate(d.getDate()+7)}return out}
+function wkSheet(id){const w=SHELF.find(x=>x.id===id);if(!w)return;const t=todayIso();
+ const opts=nextSats(4).map(x=>[x,'Sat '+fmtD(x)]).concat(WK_HOL.filter(([x])=>x>t).map(([x,l])=>[x,l+' · '+fmtD(x)]));
+ sheet(`<h2>${esc((w.meta||{}).title||'')}</h2><p class="mnote" style="margin:0">${esc(w.nd)} days, best ${esc(w.best||'')}. Choose the first day; the plan, map and packing list are set for those dates and shared with your partner.</p>
+  <div class="mthemes" role="group" aria-label="Quick picks">${opts.map(([x,l])=>`<button data-wkd="${x}">${esc(l)}</button>`).join('')}</div>
+  <label class="mfield">First day<input class="min" id="wkd" type="date" min="${t}" value="${opts[0][0]}"></label><div class="merr" id="wke" hidden></div>
+  <button class="mbtn" data-a="wkgo" data-id="${esc(id)}">Add this trip</button>`)}
+async function wkAdd(id){const w=SHELF.find(x=>x.id===id),d=($('wkd')||{}).value||'',p=isoP(d),err=m=>{const e=$('wke');if(e){e.textContent=m;e.hidden=false}};if(!w)return;
+ if(!p||d<todayIso()){err('Pick a date from today onwards.');return}
+ const def=JSON.parse(JSON.stringify(w));['tpl','nd','best','note'].forEach(k=>delete def[k]);def.id=w.id+'-'+d.replace(/-/g,'');
+ if(TRIPS.some(t=>t.id===def.id)){err('This trip is already planned for that day.');return}
+ def.days.forEach((x,i)=>{x.date=new Date(Date.UTC(p.y,p.mo,p.d+i)).toISOString().slice(0,10);(x.items||[]).forEach(it=>it.id=String(it.id))});
+ def.meta.range='';delete def.meta.range;
+ F.trips.list=F.trips.list.filter(x=>x&&x.id!==def.id);F.trips.list.push(def);await dset('mytrips','kv','tripdef:'+def.id,await seal(def));await change('trips');close();await refreshTrips();render(true);toast('Added: '+def.meta.title+' from '+fmtD(d))}
+async function wkDel(id){F.trips.list=F.trips.list.filter(x=>x&&x.id!==id);await change('trips');await refreshTrips();render(true);toast('Removed from your trips')}
 function packPct(t){try{const st=t.local.state;if(!st||!t.def)return 0;const ess=t.def.ess||[];let tot=0,n=0;const off=(t.def.todo||[]).length;ess.forEach(([a,b],si)=>(b||[]).forEach((_,i)=>{tot++;if(st.syn.chk[(si+off)+'-'+i])n++}));(st.syn.meta&&st.syn.meta.lists||[]).forEach(l=>(l.items||[]).forEach((_,i)=>{tot++;if(st.syn.chk['k'+String(l.id).replace(/[^\w-]/g,'')+'-'+i])n++}));return tot?Math.round(100*n/tot):0}catch(e){return 0}}
 function installNeeded(){try{const sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);return !sa&&lsGet('mt_nohint','')!=='1'}catch(e){return false}}
 function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4).join(' · ');
@@ -324,12 +353,12 @@ function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4)
  const kids=F.fam.people.filter(p=>p.role==='child'&&p.dob);kids.forEach(k=>{const ages=TRIPS.filter(t=>!t.sample&&t.status!=='upcoming').map(t=>[t.short,ageOn(k.dob,t.start)]).filter(x=>x[1]!=null);if(ages.length)facts.push([k.name+' on our trips',ages.map(a=>a[0]+' at '+a[1]).join(' · ')])});
  h+=`<div class="msec"><h2>Fun facts</h2></div><div class="mcard mfacts">${facts.map(f=>`<div><small>${esc(f[0])}</small><b>${esc(f[1])}</b></div>`).join('')}</div>`;
  $('mpane').innerHTML=h}
-const ROLES=[['adult','Adult'],['child','Child'],['expecting','Expecting'],['baby','Baby'],['senior','Senior']];
-function pDesc(p){const t=todayIso();if(p.role==='expecting'){if(p.due){const w=40-Math.ceil((dnum(p.due)-dnum(t))/7);if(dnum(p.due)<dnum(t))return 'Due date has passed: add the baby to the family';return w>0?'About week '+w+' of pregnancy':'Expecting'}return 'Expecting. Add the due date'}
+const ROLES=[['adult','Adult'],['child','Child'],['baby','Baby'],['senior','Senior']];
+function pDesc(p){
  if(p.dob){const a=ageOn(p.dob);if(a===0||p.role==='baby'){const m=monthsOn(p.dob);return m!=null?m+' month'+(m===1?'':'s')+' old':''}return a!=null?a+' years old':''}return (ROLES.find(r=>r[0]===p.role)||['','Adult'])[1]}
 function vFamily(){let h=head('People and papers','Family');
  h+=`<div class="mpeople">${F.fam.people.map((p,i)=>`<button class="mperson" data-a="person" data-i="${i}"><i style="--h:${(i*67+12)%360}">${esc((p.name||'?').slice(0,1).toUpperCase())}</i><b>${esc(p.name)}</b><small>${esc(pDesc(p))}</small></button>`).join('')}<button class="mperson add" data-a="person" data-i="-1"><i>+</i><b>Add someone</b><small>Family or friends</small></button></div>`;
- if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">Names come from the Andaman trip. Tap a person to add dates of birth and the due date.</p>`;
+ if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">Names come from the Andaman trip. Tap a person to add dates of birth.</p>`;
  const alerts=docAlerts();if(alerts.length)h+=`<div class="mcard malert">${alerts.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`;
  const ids=Object.keys(F.vault.docs).filter(k=>!F.vault.docs[k].del).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
  h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',d.from?'from '+d.from:'',has?'':d.local?'only on the other phone (too big to share)':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<div class="mrow" style="margin-top:8px"><button class="mbtn" data-a="vadd">+ Add a document</button><button class="mbtn ghost" data-a="anvault">From Andaman trip</button></div></div>`;
@@ -340,7 +369,6 @@ function docAlerts(){const out=[],t=todayIso(),next=TRIPS.filter(x=>x.status==='
   if(left<0)out.push(['bad',(d.name||'A document')+' has expired',(d.owner?d.owner+' · ':'')+'expired '+fmtD(d.exp)]);
   else if(next&&dnum(d.exp)<dnum(next.end)+183)out.push(['warn',(d.name||'A document')+' expires within 6 months of '+next.short,'Expires '+fmtD(d.exp)+'. Many countries need 6 months of passport validity.']);
   else if(left<120)out.push(['warn',(d.name||'A document')+' expires soon','Expires '+fmtD(d.exp)])}
- F.fam.people.forEach(p=>{if(p.role==='expecting'&&p.due&&dnum(p.due)<dnum(t))out.push(['ok','Congratulations on the new baby','Add the baby under Family so trips show baby tips and the Baby on board list.'])});
  return out}
 function vKit(){let h=head('Reusable lists and tools','Kit');
  h+=`<div class="msec"><h2>Packing lists</h2><span>${F.kit.templates.length}</span></div><div class="mkit">${F.kit.templates.map((t,i)=>`<button class="mkt" data-a="tpl" data-i="${i}"><b>${esc(t.name)}</b><small>${t.items.length} items</small><span>${esc(t.items.slice(0,3).join(' · '))}${t.items.length>3?' …':''}</span></button>`).join('')}<button class="mkt add" data-a="tpl" data-i="-1"><b>+ New list</b><small>Start from scratch</small></button></div>
@@ -356,14 +384,14 @@ async function rates(){try{const R=curRates();if(R&&Date.now()-R.t<12*3600e3||!n
 function personSheet(i){const p=i>=0?F.fam.people[i]:{name:'',role:'adult'};
  sheet(`<h2>${i>=0?'Edit':'Add'} a person</h2><label>Name<input class="min" id="pn" maxlength="40" value="${esc(p.name)}" autocomplete="off"></label>
  <label>Who<select class="min" id="pr">${ROLES.map(([k,l])=>`<option value="${k}"${p.role===k?' selected':''}>${l}</option>`).join('')}</select></label>
- <label id="pdl">${p.role==='expecting'?'Due date':'Date of birth'}<input class="min" id="pd" type="date" value="${esc(p.role==='expecting'?(p.due||''):(p.dob||''))}"></label>
+ <label id="pdl">Date of birth<input class="min" id="pd" type="date" value="${esc(p.dob||'')}"></label>
  <label>Blood group<input class="min" id="pb" maxlength="6" value="${esc(p.blood||'')}" placeholder="e.g. B+"></label>
  <label>Health notes<textarea class="min" id="pt" maxlength="300" placeholder="Allergies, medicines, doctor’s number">${esc(p.notes||'')}</textarea></label>
  <div class="merr" id="pe" hidden></div>
  <div class="mrow"><button class="mbtn" data-a="psave" data-i="${i}">Save</button><button class="mbtn plain" data-a="close">Cancel</button></div>${i>=0?`<button class="mbtn bad" data-a="pdel" data-i="${i}">Remove ${esc(p.name)}</button>`:''}`)}
 async function personSave(i){const name=($('pn').value||'').trim().slice(0,40),role=$('pr').value,dt=$('pd').value;if(!name){const e=$('pe');e.textContent='Add a name.';e.hidden=false;return}
  const p=Object.assign({},i>=0?F.fam.people[i]:{id:'p'+Date.now().toString(36)},{name,role,blood:($('pb').value||'').trim().slice(0,6),notes:($('pt').value||'').trim().slice(0,300)});
- if(role==='expecting'){p.due=isoP(dt)?dt:'';delete p.dob}else{p.dob=isoP(dt)?dt:'';delete p.due}
+ p.dob=isoP(dt)?dt:'';delete p.due;
  if(i>=0)F.fam.people[i]=p;else F.fam.people.push(p);F.fam.edited=1;await change('fam');close();render(true);toast('Saved')}
 let armed=null;function arm(b,key,label){if(armed===key)return true;armed=key;const t=b.textContent;b.textContent=label;setTimeout(()=>{if(armed===key){armed=null;try{b.textContent=t}catch(e){}}},3500);return false}
 async function personDel(i,b){const p=F.fam.people[i];if(!p||!arm(b,'p'+i,'Tap again to remove'))return;F.fam.people.splice(i,1);F.fam.edited=1;await change('fam');close();render(true);toast('Removed')}
@@ -454,6 +482,7 @@ document.addEventListener('click',async e=>{try{
  if(b.dataset.ui){window.MTP.set('mt_ui',b.dataset.ui);render(true);refreshSheetLook();return}
  if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
  if(b.dataset.uitrip){window.MTP.set('mt_uitrip',b.dataset.uitrip);document.querySelectorAll('[data-uitrip]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));toast(b.dataset.uitrip==='1'?'Trips will use your look':'Trips keep their own design');return}
+ if(b.dataset.wkd){const i=$('wkd');if(i)i.value=b.dataset.wkd;document.querySelectorAll('[data-wkd]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return}
  if(b.dataset.tf){TF=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawCards();return}
  if(a==='close')close();
  else if(a==='settings')settingsSheet();
@@ -474,11 +503,14 @@ document.addEventListener('click',async e=>{try{
  else if(a==='sync'){toast('Syncing…');await flush();await pull();await refreshTrips();toast(SY.live?'Up to date':'Could not reach the server. Saved on this phone.');close()}
  else if(a==='reload')reloadLatest();
  else if(a==='anvault')anSheet();
+ else if(a==='wkpick')wkSheet(b.dataset.id);
+ else if(a==='wkgo')wkAdd(b.dataset.id);
+ else if(a==='wkdel')wkDel(b.dataset.id);
  else if(a==='anadd')anAdd();
  else if(a==='lock'){if(!arm(b,'lock','Tap again to lock'))return;await dset('mytrips','kv','key',undefined);await dset('an-trip','kv','key',undefined);location.reload()}
  }catch(err){try{console.warn(err)}catch(x){}toast('Something went wrong. Please try again.')}});
 document.addEventListener('input',e=>{if(e.target.id==='mq'){TQ=e.target.value.trim().slice(0,60);drawCards();return}if(e.target.dataset&&e.target.dataset.a11y){window.MTP.set(e.target.dataset.a11y,e.target.checked?'1':'0');render(true);return}if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
- if(e.target.id==='pr'){const l=$('pdl');if(l)l.firstChild.textContent=e.target.value==='expecting'?'Due date':'Date of birth'}});
+});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11y){const v=e.target.checked?'1':'0';if(window.MTP.get(e.target.dataset.a11y,'0')!==v){window.MTP.set(e.target.dataset.a11y,v);render(true)}return}if(e.target.id==='cxc'){lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}});
 (function(){let y0=0,on=false,sh=null;document.addEventListener('touchstart',e=>{const hd=e.target.closest&&e.target.closest('#mshh');if(!hd||e.touches.length!==1)return;sh=hd.closest('.msheet');on=true;y0=e.touches[0].clientY},{passive:true});
  document.addEventListener('touchmove',e=>{if(!on||!sh)return;const dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transform=dy?`translateY(${dy}px)`:''},{passive:true});
@@ -491,7 +523,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
-async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}
+async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}if(migrateKit()){if(F.kit.at)await change('kit');else await saveLocal('kit')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
  await buildTrips(false);render();refreshTrips();pull().finally(()=>anImport());flush();

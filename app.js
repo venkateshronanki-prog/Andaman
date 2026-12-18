@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-v4';
+const CACHE='mt-v5';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -439,7 +439,7 @@ function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.pr
  <button class="btn ghost" data-a="fitreset" style="width:100%;margin-top:8px">Reset to standard position</button><p class="route" style="margin:6px 0 0">Stretch fills a blank strip under the bar. Lift raises the bar if it is cut off. Reset puts both back to the standard position and keeps them there.</p></div>
   ${realAfter()?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
   <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
-  <div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">Soft baby themes, and eat, avoid and precaution notes for Kiana\u2019s mum on every activity.</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>
+  ${IS_AN?`<div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">Soft baby themes, and eat, avoid and precaution notes for Kiana\u2019s mum on every activity.</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>`:''}
   <p class="route" id="kcombo" style="margin:0" ${kidOn()&&momOn()?'':'hidden'}>Both modes are on: Family Magic ✨ is active.</p>
   <div class="swrow"><div><b>Sounds</b><p class="route" style="margin:2px 0 0">A 2 to 3 second tune. Works with or without the modes. Silent if the phone is on silent.</p></div><input class="sw" type="checkbox" switch data-a="ksnd" ${sndOn()?'checked':''} aria-label="Sounds"></div>
   <div class="swrow"><div><b>Falling effects</b><p class="route" style="margin:2px 0 0">Snow, stars, bubbles or flowers drifting on screen. Works with or without the modes.</p></div><input class="sw" type="checkbox" switch data-a="kfx" ${fxOn()?'checked':''} aria-label="Falling effects"></div>
@@ -586,7 +586,7 @@ function buildCombos(){for(const dd of DAYS){const d=dd.n;try{const K=KT[TC.kday
   g:(K.dark||M.dark)?B.g:'linear-gradient(165deg,'+K.bg+' 0,'+M.bg+' 58%,#FFF6DD 100%)',m:[K.m[0],K.m[1],K.m[2],K.m[3]],ka:K.ac,ma:M.ac,up:false})}catch(e){}}}
 
 /* ---- state: modes, sounds, effects ---- */
-const momOn=()=>lsGet('an_mom','0')==='1';
+const momOn=()=>IS_AN&&lsGet('an_mom','0')==='1';
 const anyMode=()=>kidOn()||momOn();
 const flagOn=(k)=>{const v=lsGet(k,null);return v===null?anyMode():v==='1'};
 const sndOn=()=>flagOn('an_ksnd'),fxOn=()=>flagOn('an_kfx');
@@ -750,7 +750,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='My Trips · build 18 Dec 2026 E';
+const BUILD='My Trips · build 19 Dec 2026 F';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;

@@ -18,7 +18,7 @@ async def main():
             await pg.click(f'[data-tab={tab}]'); await pg.wait_for_timeout(300)
             await pg.screenshot(path=SHOTS + f'/home_{tab}.png')
         await pg.click('[data-tab=trips]'); await pg.wait_for_timeout(200)
-        await pg.click('#mcards a'); await pg.wait_for_selector('nav button', timeout=15000); await pg.wait_for_timeout(800)
+        await pg.click('#mcards a[href*=andaman]'); await pg.wait_for_selector('nav button', timeout=15000); await pg.wait_for_timeout(800)
         await pg.screenshot(path=SHOTS + '/mem1.png')
         t2 = await pg.evaluate("document.getElementById('pane').innerText")
         chk('Andaman opens as Memories', 'Play memories' in t2 or 'Trip book' in t2, t2[:300])

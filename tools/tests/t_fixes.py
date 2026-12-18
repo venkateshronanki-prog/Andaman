@@ -30,11 +30,11 @@ async def main():
         chk('network back: the other trips come back', 'coorg-sample' in ids, ids)
         await A.click('[data-tab=family]'); await A.click('[data-a=settings]'); await A.wait_for_timeout(300)
         t = await A.evaluate("document.querySelector('.msb').innerText")
-        chk('Settings shows build and how many trips were found', 'build 18 Dec 2026 E' in t and '2 trips found' in t, t[-200:])
+        chk('Settings shows build and how many trips were found', 'build 19 Dec 2026 F' in t and '6 trips found' in t, t[-200:])
         await A.click('.mdone')
         # 2. edit a completed trip, then leave edit mode without hunting in Settings
         await A.click('[data-tab=trips]'); await A.wait_for_timeout(200)
-        await A.click('#mcards a'); await A.wait_for_selector('nav button'); await A.wait_for_timeout(400)
+        await A.click('#mcards a[href*=andaman]'); await A.wait_for_selector('nav button'); await A.wait_for_timeout(400)
         await A.evaluate("localStorage.setItem('mt_edit_andaman','1')"); await A.reload(); await A.wait_for_selector('nav button'); await A.wait_for_timeout(400)
         chk('editing shows a clear banner with Done editing', await A.evaluate("!!document.querySelector('.edbar [data-a=editdone]')"))
         chk('the My Trips button is there while editing', await A.evaluate("!!document.querySelector('.mtback')"))

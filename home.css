@@ -410,3 +410,20 @@ label{display:grid;gap:5px;font-size:.78em;font-weight:700;color:var(--m-soft);l
 :root[data-ui="pastel"] .mhead .mav{display:none}
 @media (max-width:639px){.mbento .mtile2:last-child:nth-child(even){grid-column:1/-1;aspect-ratio:2/1.05}}
 .mprev{height:auto;padding:0;display:block;border-radius:14px;overflow:hidden;line-height:0}.mprev svg{width:100%;height:auto;display:block}
+
+/* weekend road trips shelf */
+.mshelf{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 8px;padding:2px 16px 12px;scrollbar-width:none}
+.mshelf::-webkit-scrollbar{display:none}
+.mwk{flex:0 0 min(78%,320px);scroll-snap-align:start;display:flex;flex-direction:column;background:var(--m-surface);-webkit-backdrop-filter:var(--m-blur);backdrop-filter:var(--m-blur);border:var(--m-cardb);border-radius:var(--m-r);overflow:hidden;box-shadow:var(--m-shadow)}
+.mwkart{height:96px;line-height:0}.mwkart svg{width:100%;height:100%}
+.mwkb{display:grid;gap:4px;padding:12px 14px 14px;flex:1;align-content:start}
+.mwkb small{font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--m-acc)}
+.mwkb b{font-family:var(--m-head);font-size:1.08em;line-height:1.2}
+.mwkb span{font-size:.82em;color:var(--m-soft)}
+.mwkb .mbtn{margin-top:8px}
+.mwkp{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86em;font-weight:600}
+.mwkp a{color:var(--m-teal)}
+@media (min-width:640px){.mshelf{margin-left:-28px;margin-right:-28px;padding-left:28px;padding-right:28px}.mwk{flex-basis:300px}}
+@media (min-width:900px){.mshelf{margin-left:-36px;margin-right:-36px;padding-left:36px;padding-right:36px}}
+.msheet .mthemes button[aria-pressed="true"]{background:var(--m-acc);color:var(--m-acc-ink);border-color:transparent}
+.mthemes [data-wkd]{padding:6px 14px}

@@ -1,0 +1,32 @@
+/* "Road atlas" design: old map paper, contour lines, a red route and milestones. */
+:root[data-skin="atlas"]{--bg:#EDE3CC;--card:#F8F1DF;--ink:#24301F;--soft:#5E6650;--line:#D3C4A0;--accent:#B23A2A;--accent-ink:#FBF4E2;--bar:#2F4A3A;
+ --sky:#DDE6DA;--sky-s:#2F4A3A;--mint:#DFE8D2;--mint-s:#3D5B2E;--peach:#F1DCC0;--peach-s:#8A4F1E;--lav:#E3DFEA;--lav-s:#4E3E6E;--butter:#F1E4B4;--butter-s:#6F5A12;--rose:#EFD6CF;--rose-s:#8E2A1E;
+ --ok:#3D5B2E;--warn:#6F5A12;--bad:#8E2A1E;--shadow:2px 3px 0 rgba(36,48,31,.12);--hi:rgba(255,255,255,.5);--glass:rgba(248,241,223,.95);
+ --disp:ui-serif,'New York',Georgia,serif;--body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root[data-skin="atlas"]{--bg:#1A1A14;--card:#24241B;--ink:#EDE3CC;--soft:#B5AC93;--line:#3A382A;--accent:#E8735F;--accent-ink:#1A1A14;--bar:#14140F;
+ --sky:#22302A;--sky-s:#A7C4B0;--mint:#24301E;--mint-s:#B2CF9E;--peach:#3A2A1A;--peach-s:#EFC08E;--lav:#2B2735;--lav-s:#CDBFE6;--butter:#353018;--butter-s:#E8D58A;--rose:#3A1F1A;--rose-s:#F0A898;
+ --ok:#B2CF9E;--warn:#E8D58A;--bad:#F0A898;--shadow:2px 3px 0 rgba(0,0,0,.4);--hi:rgba(255,255,255,.06);--glass:rgba(36,36,27,.96);color-scheme:dark}}
+:root[data-skin="atlas"] body{background:repeating-radial-gradient(circle at 80% -10%,transparent 0 22px,color-mix(in srgb,var(--line) 70%,transparent) 22px 23px),var(--bg)}
+:root[data-skin="atlas"] .top h1{font-weight:700;font-style:italic;letter-spacing:-.01em}
+:root[data-skin="atlas"] .eyebrow{font-family:ui-monospace,Menlo,monospace;color:var(--accent);letter-spacing:.12em}
+:root[data-skin="atlas"] .card,:root[data-skin="atlas"] .cover,:root[data-skin="atlas"] .hero{border-radius:2px;border:1.5px solid var(--ink);box-shadow:var(--shadow)}
+:root[data-skin="atlas"] .now{border-radius:2px;background:var(--bar);color:#F8F1DF;border:1.5px solid var(--ink)}
+:root[data-skin="atlas"] .now .eyebrow,:root[data-skin="atlas"] .now .tm{color:#E8D58A}
+:root[data-skin="atlas"] .now .bar i{background:var(--accent)}
+:root[data-skin="atlas"] .chip{border-radius:2px;border:1.5px solid var(--ink);background:var(--card);font-family:ui-monospace,Menlo,monospace}
+:root[data-skin="atlas"] .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--ink)}
+:root[data-skin="atlas"] .chip[aria-pressed="true"] span{color:var(--accent-ink)}
+:root[data-skin="atlas"] .btn{border-radius:2px}
+:root[data-skin="atlas"] .pill{border-radius:2px;font-family:ui-monospace,Menlo,monospace;font-size:11px}
+/* timeline: a red route with milestones */
+:root[data-skin="atlas"] ol.tl{position:relative;gap:10px;padding-left:22px}
+:root[data-skin="atlas"] ol.tl::before{content:'';position:absolute;left:8px;top:6px;bottom:6px;width:4px;background:repeating-linear-gradient(var(--accent) 0 10px,transparent 10px 16px)}
+:root[data-skin="atlas"] .tl li{position:relative;background:var(--card);border:1.5px solid var(--ink);border-radius:2px;padding:10px 12px;box-shadow:var(--shadow)}
+:root[data-skin="atlas"] .tl li::after{content:'';position:absolute;left:-21px;top:12px;width:12px;height:16px;border-radius:6px 6px 2px 2px;background:var(--card);border:1.5px solid var(--ink)}
+:root[data-skin="atlas"] .tl li.done::after{background:var(--accent)}
+:root[data-skin="atlas"] .tl .tt{font-family:ui-monospace,Menlo,monospace;color:var(--accent);font-weight:700}
+:root[data-skin="atlas"] .tl li.cur{box-shadow:4px 4px 0 var(--accent)}
+/* bottom bar: green map-cover band docked to the bottom edge, red active stamp */
+:root[data-skin="atlas"] nav{background:#2F4A3A;border-top:2px solid var(--ink);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-skin="atlas"] nav button{color:#D9CFB0;border-radius:2px}
+:root[data-skin="atlas"] nav button[aria-selected="true"]{background:#B23A2A;color:#FBF4E2;box-shadow:none}

@@ -44,11 +44,11 @@ async def main():
         chk('after update the phone opens My Trips', got)
         chk('no passphrase asked again (key carried over)', not await A.query_selector('#pp'))
         await A.wait_for_selector('#mcards a', timeout=15000)
-        txt = await A.evaluate("document.querySelector('#mcards a').innerText")
+        txt = await A.evaluate("document.querySelector('#mcards a[href*=andaman]').innerText")
         chk('Andaman tile counts the 3 photos', '3 photos' in txt, txt)
-        chk('Andaman tile shows a photo cover', await A.evaluate("!!document.querySelector('#mcards a img')"))
+        chk('Andaman tile shows a photo cover', await A.evaluate("!!document.querySelector('#mcards a[href*=andaman] img')"))
         # memories
-        await A.click('#mcards a'); await A.wait_for_selector('nav button', timeout=15000); await A.wait_for_timeout(800)
+        await A.click('#mcards a[href*=andaman]'); await A.wait_for_selector('nav button', timeout=15000); await A.wait_for_timeout(800)
         tabs = await A.evaluate("[...document.querySelectorAll('nav button')].map(b=>b.innerText.trim())")
         chk('completed trip opens read-only with Memories tab', tabs[0] == 'Memories' and 'Days' in tabs, tabs)
         m = await A.evaluate("document.getElementById('pane').innerText")
@@ -92,7 +92,7 @@ async def main():
         # SW: new cache only
         await A.wait_for_timeout(1500)
         keys = await A.evaluate("caches.keys()")
-        chk('old cache removed, new cache in use', 'mt-v4' in keys and 'an-v1' not in keys, keys)
+        chk('old cache removed, new cache in use', 'mt-v5' in keys and 'an-v1' not in keys, keys)
         chk('no page errors', not A.errs, A.errs)
     sys.exit(summary())
 asyncio.run(main())

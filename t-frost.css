@@ -1,0 +1,32 @@
+/* "Frost" design: icy whites and blues, frosted-glass cards, pine green, snowfall dots. */
+:root[data-skin="frost"]{--bg:#EAF2F9;--card:rgba(255,255,255,.82);--ink:#132B3A;--soft:#557083;--line:#CFDDEA;--accent:#2C6E8F;--accent-ink:#F4FAFF;--bar:#DCE9F4;
+ --sky:#DCEBF7;--sky-s:#235A78;--mint:#DDEFE6;--mint-s:#2F5D4E;--peach:#F6E5D9;--peach-s:#8A4F2E;--lav:#E6E5F6;--lav-s:#4E4A8E;--butter:#F5EED0;--butter-s:#6F5A12;--rose:#F5E1E6;--rose-s:#8C3B52;
+ --ok:#2F5D4E;--warn:#6F5A12;--bad:#8C3B52;--shadow:0 12px 30px -18px rgba(19,43,58,.35),inset 0 1px 0 rgba(255,255,255,.9);--hi:rgba(255,255,255,.9);--glass:rgba(244,250,255,.9);
+ --disp:'DM Sans',system-ui,sans-serif;--body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"]{--bg:#0B1620;--card:rgba(22,38,52,.86);--ink:#E6F1FA;--soft:#9DB4C6;--line:#22384A;--accent:#8FD0F2;--accent-ink:#0B1620;--bar:#0B1620;
+ --sky:#16304A;--sky-s:#A8DBF7;--mint:#173328;--mint-s:#9BD8BC;--peach:#3A2A1E;--peach-s:#F0C29C;--lav:#25264A;--lav-s:#C4C1F5;--butter:#35301A;--butter-s:#EAD68A;--rose:#3A1F28;--rose-s:#F0A9BE;
+ --ok:#9BD8BC;--warn:#EAD68A;--bad:#F0A9BE;--shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);--hi:rgba(255,255,255,.08);--glass:rgba(16,30,42,.92);color-scheme:dark}}
+:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.9) 1.4px,transparent 2px) 0 0/60px 60px,radial-gradient(circle at 50px 10px,rgba(255,255,255,.7) 1px,transparent 1.6px) 0 0/80px 70px,linear-gradient(180deg,#D3E5F3,var(--bg) 40%)}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] body{background:radial-gradient(circle at 20px 30px,rgba(255,255,255,.35) 1.2px,transparent 1.8px) 0 0/60px 60px,linear-gradient(180deg,#102536,var(--bg) 40%)}}
+:root[data-skin="frost"] .top h1{font-weight:700;letter-spacing:-.025em}
+:root[data-skin="frost"] .eyebrow{color:var(--accent);letter-spacing:.16em}
+:root[data-skin="frost"] .card,:root[data-skin="frost"] .cover,:root[data-skin="frost"] .hero,:root[data-skin="frost"] .tl li{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(255,255,255,.7);border-radius:24px}
+:root[data-skin="frost"] .now{border-radius:24px;background:linear-gradient(160deg,#2C6E8F,#1B4C66);color:#F4FAFF}
+:root[data-skin="frost"] .now .eyebrow,:root[data-skin="frost"] .now .tm{color:#CFE7F7}
+:root[data-skin="frost"] .now .bar i{background:#FFFFFF}
+:root[data-skin="frost"] .chip{border-radius:20px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9)}
+:root[data-skin="frost"] .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:root[data-skin="frost"] .chip[aria-pressed="true"] span{color:var(--accent-ink)}
+:root[data-skin="frost"] .btn{border-radius:18px}
+/* timeline: frosted glass panes with a snowflake for the current item */
+:root[data-skin="frost"] ol.tl{gap:10px}
+:root[data-skin="frost"] .tl li{background:var(--card);padding:12px;box-shadow:var(--shadow)}
+:root[data-skin="frost"] .tl li.cur{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+:root[data-skin="frost"] .tl li.cur .tt::after{content:' ❄'}
+:root[data-skin="frost"] .tl .tt{color:var(--accent);font-weight:700}
+:root[data-skin="frost"] .tl li.done{opacity:.66}
+/* bottom bar: a frosted shelf docked to the bottom edge, active tab in pine green */
+:root[data-skin="frost"] nav{background:rgba(244,250,255,.94);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border-top:1px solid rgba(255,255,255,.95);border-radius:26px 26px 0 0;box-shadow:0 -10px 30px -18px rgba(19,43,58,.4)}
+@media (prefers-color-scheme:dark){:root[data-skin="frost"] nav{background:rgba(16,30,42,.95);border-top-color:#22384A}}
+:root[data-skin="frost"] nav button{color:var(--soft)}
+:root[data-skin="frost"] nav button[aria-selected="true"]{background:#2F5D4E;color:#F4FAFF;box-shadow:none}

@@ -84,7 +84,7 @@ async def main():
         # back to My Trips goes back in history (so swiping back from home no longer reopens the trip)
         await pg.click('[data-tab=trips]'); await pg.wait_for_timeout(200)
         n0 = await pg.evaluate("history.length")
-        await pg.click('#mcards a'); await pg.wait_for_selector('nav button'); await pg.wait_for_timeout(400)
+        await pg.click('#mcards a[href*=andaman]'); await pg.wait_for_selector('nav button'); await pg.wait_for_timeout(400)
         await pg.click('.mtback'); await pg.wait_for_selector('#mcards a'); await pg.wait_for_timeout(300)
         r2 = await pg.evaluate("({n:history.length,p:location.pathname})")
         chk('My Trips link returns home without adding history', r2['n'] == n0 + 1 and r2['p'].endswith('/'), (n0, r2))

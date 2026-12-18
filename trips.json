@@ -4,5 +4,31 @@
   "file": "t-coorg-sample.bin",
   "css": "t-coorg-sample.css",
   "sample": true
+ },
+ {
+  "id": "trip-27a",
+  "file": "t-7c7e0dc360.bin",
+  "css": "t-rangoli.css"
+ },
+ {
+  "id": "trip-27b",
+  "file": "t-506a686be2.bin",
+  "css": "t-neon.css"
+ },
+ {
+  "id": "trip-27c",
+  "file": "t-d67af9a762.bin",
+  "css": "t-monastery.css"
+ },
+ {
+  "id": "trip-27d",
+  "file": "t-09d0986442.bin",
+  "css": "t-frost.css"
+ },
+ {
+  "id": "weekends",
+  "file": "w-weekends.bin",
+  "css": "t-atlas.css",
+  "shelf": true
  }
 ]
