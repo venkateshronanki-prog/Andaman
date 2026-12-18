@@ -270,14 +270,63 @@ const TA_APP='https://www.tripadvisor.in/';
 const TA_PLACE={10:'Khopoli',11:'Andheri East Mumbai',12:'Port Blair',13:'Havelock Island',14:'Havelock Island',15:'Havelock Island',16:'Havelock Island',17:'Neil Island Andaman',18:'Port Blair',19:'Port Blair',20:'Port Blair'};
 function taCard(n){const p=(IS_AN?TA_PLACE[n]:(TC&&TC.ta&&TC.ta[n]))||(TC&&TC.region)||'Andaman',q=encodeURIComponent(p);
  return `<div class="card ta"><div class="eyebrow" style="margin-bottom:8px">Activities and food · ${esc(p)}</div><div class="tarow"><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20things%20to%20do" target="_blank" rel="noopener noreferrer">Things to do</a><a class="btn ghost" data-ta="1" href="https://www.tripadvisor.in/Search?q=${q}%20restaurants" target="_blank" rel="noopener noreferrer">Where to eat</a><a class="btn ghost" data-ta="1" href="${TA_APP}" target="_blank" rel="noopener noreferrer">Open TripAdvisor</a></div></div>`}
+const icons=['M5 4h14v17H5zM9 2v4m6-4v4M5 9h14m-11 4h3m2 0h3m-8 4h3','M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2','M4 7h16v14H4zM9 7V3h6v4M8 8v12m8-12v12','M20 8H3V5l15-3v6M3 8v13h17V8m0 5h-6v4h6','M2 13l8-3 1-7q1-3 2 0l1 7 8 3v2l-8-1v5l2 2H8l2-2v-5l-8 1z','M2 18h20M4 18a8 8 0 0 1 16 0M12 10V6m-2 0h4M3 21h18','M2 20V5m0 11h20v4m0-4v-5H11v5M5 10h3v3H5z','M2 20L10 5l4 7 3-4 6 12zM7 11l3 2 3-2']
+function ico(n){return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[n]+'"/></svg>'}
+function tripBanner(d){
+ const cover=getPh('cover-'+d.n)
+ return `<div class="tripBanner"><div class="posterArt">${cover?`<img alt="" src="${cover}">`:TripArt.art(worldIndex)}</div>
+ <small>●　${esc(TC.region||'Family trip')}</small><strong>${esc(TC.title)}</strong>
+ <span>${esc(TC.range)} · ${DAYS.length} days</span>
+ <button data-ph="cover-${d.n}" data-q="${esc(d.title)}" aria-label="Change day photo">＋ Photo</button></div>`
+}
+function agendaItem(it,dn,index){
+ const symbol=/flight|fly/i.test(it.x)?4:/lunch|dinner|breakfast|food/i.test(it.x)?5:/hotel|check.in|stay/i.test(it.x)?6:7
+ const el=document.createElement('ol')
+ el.innerHTML=row(it,dn)
+ const li=el.firstElementChild,body=li.querySelector('.x'),controls=li.querySelector('.acts')
+ body.querySelector('.tt').remove()
+ for(const n of [...body.childNodes])if(n.nodeType===3)n.remove()
+ return `<li class="${li.className}" data-id="${esc(it.id)}"><time>${esc(it.t)}</time>
+ <i>${ico(symbol)}</i><details ${index===0?'open':''}><summary>${esc(it.x)}${it.pending?' · Pending':''}</summary>
+ <div class="agendaBody">${body.innerHTML}
+ <div class="agendaTools">${li.querySelector('.th').outerHTML}${controls.outerHTML}<button class="agendaLink" data-t="book">Bookings →</button></div></div></details></li>`
+}
+function tripExtras(){
+ const b=BOOK[0]
+ const checks=D.ess.flatMap(([,items],j)=>items.map((_,k)=>ST.syn.chk[(j+TODO0.length)+'-'+k]))
+ const count=checks.filter(Boolean).length
+ return `<button class="paperPass" data-t="book"><small>${b?esc(b.k):'Reservations'}</small>
+ <strong>${b?esc(b.t):'Add a booking'}</strong><span>${b?esc(b.w):'Keep tickets and stays here'}</span>
+ <div><i></i>Bookings →</div></button>
+ <section class="packBox"><small>Before you leave</small><strong>${checks.length?count+' of '+checks.length+' packed':'Packing list'} ${ico(2)}</strong>
+ <div><i style="width:${checks.length?100*count/checks.length:0}%"></i></div><button class="btn" data-t="list">Packing list →</button></section>`
+}
+function illustratedDay(d,c,its,dn,h,now){
+ const n=DAYS.indexOf(d)+1
+ const list=its.map((it,j)=>agendaItem(it,dn,j)).join('')
+ $('pane').innerHTML=`${back()}${tripBanner(d)}<div class="bookSpread"><div>
+ ${h}<div class="dayTitle"><h1>${esc(d.title)}</h1><small>Day ${n} / ${DAYS.length}</small></div>
+ ${now?'<div id="leavec"></div><section class="now" id="nowc" style="'+theme(d)+'"></section>':''}
+ ${kidCard(d,its,dn)}
+ <ol class="tl agenda" style="${theme(d)}">${list}</ol>
+ ${!list?'<div class="packBox"><strong>Plan this day</strong>Add your first stop when you’re ready.</div>':''}
+ <div class="addrow"><button class="btn" data-a="add">＋ Add activity</button><button class="play3" data-a="play3">✦ Play in 3D</button></div>
+ ${d.note?`<div class="note">${esc(d.note)}</div>`:''}
+ ${glance(its,dn,now,c)}${stat()}${taCard(sel)}${installBanner()}</div>
+ <div>${tripExtras()}${dashboard(d,its,dn)}${locCard(sel)}
+ ${!c.live&&!c.pv?'<button class="btn ghost" data-a="pvon">Try live mode →</button>':''}</div></div>`
+ status();mountDay();paintInfo();wxFetch();tdFetch();if(now)paintNow()
+}
+
 function viewToday(){
  const c=clock();if(sel==null||!dayOf(sel))sel=c.day;const d=dayOf(sel);const its=itemsFor(sel);const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}
- let h=`${back()}${modern?'<button class="play3" data-a="play3">✦ Play in 3D</button>':''}<div class="top"><div><div class="eyebrow">${dow(d)}</div><h1>${esc(d.title)}</h1></div></div>${installBanner()}${stat()}`;
+ let h=modern?"":`${back()}<div class="top"><div><div class="eyebrow">${dow(d)}</div><h1>${esc(d.title)}</h1></div></div>${installBanner()}${stat()}`;
  h+=`<div class="chips" role="group" aria-label="Pick a day">${DAYS.map(x=>`<button class="chip${x.n===c.day&&(c.live||c.pv)?' today':''}" data-d="${x.n}" aria-pressed="${x.n===sel}"><b>${dom(x.n)}</b><span>${esc(x.dow)}</span></button>`).join('')}</div>`;
  if(RO)h+=`<div class="note memnote" style="margin:0 0 14px"><b>A completed trip.</b> Photos and notes are kept safe as memories. <button class="btn ghost" data-t="mem" style="padding:4px 10px;min-height:0;border-radius:10px">Open Memories</button></div>`;
- else if(!c.live&&!c.pv)h+=`<div class="note" style="margin:0 0 14px;background:var(--sky)"><b style="color:var(--sky-s)">${c.before?`Trip starts in ${c.diff} day${c.diff===1?'':'s'}.`:'Trip is over.'}</b> The Now card goes live on ${MON[isoP(TC.iso[DAYS[0].n]).mo]} ${dom(DAYS[0].n)}. <button class="btn ghost" data-a="pvon" style="padding:4px 10px;min-height:0;border-radius:10px">Preview a time</button></div>`;
+ else if(!modern&&!c.live&&!c.pv)h+=`<div class="note" style="margin:0 0 14px;background:var(--sky)"><b style="color:var(--sky-s)">${c.before?`Trip starts in ${c.diff} day${c.diff===1?'':'s'}.`:'Trip is over.'}</b> The Now card goes live on ${MON[isoP(TC.iso[DAYS[0].n]).mo]} ${dom(DAYS[0].n)}. <button class="btn ghost" data-a="pvon" style="padding:4px 10px;min-height:0;border-radius:10px">Preview a time</button></div>`;
  if(c.pv)h+=`<div class="card" style="margin-bottom:14px"><div class="eyebrow" style="margin-bottom:8px">Preview mode</div><div class="pv"><select class="in" id="pvd" aria-label="Preview day">${DAYS.map(x=>`<option value="${x.n}"${x.n===c.day?' selected':''}>${dow(x)}</option>`).join('')}</select><input class="in" id="pvt" type="time" value="${hm(c.m)}" aria-label="Preview time"></div><button class="btn ghost" data-a="pvoff">Use real clock</button></div>`;
  const isNow=(c.live||c.pv)&&c.day===sel;
+ if(modern)return illustratedDay(d,c,its,dn,h,isNow)
  if(isNow)h+=`<div id="leavec"></div><section class="now" style="${theme(d)}" id="nowc"></section>`;
  h+=locCard(sel);h+=kidCard(d,its,dn);
  const cover=getPh('cover-'+sel);
@@ -1222,6 +1271,7 @@ function initTravel(){
  modern=true
  worldIndex=TripArt.world(TID,D.meta)
  const root=document.documentElement
+ root.style.setProperty('--paper',['#f9d5b6','#ffe1a6','#dedcff','#cde9f8','#e2ebbc'][worldIndex])
  root.style.setProperty('--tripink',TripArt.colors[worldIndex][0])
  root.style.setProperty('--sun',TripArt.colors[worldIndex][1])
  for(const href of ['leaflet.css','travel.css']){

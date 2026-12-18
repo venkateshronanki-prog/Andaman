@@ -292,14 +292,27 @@ function cardRow(t){if(t.status!=="done"&&t.id!=="andaman"&&!t.sample)return pos
  return `<a class="mrowc" href="${esc(openUrl(t))}" aria-label="${esc(t.title)}"><div class="mthumb">${photos(t)}</div><div class="mrt"><small class="${S.cls}">${S.short}${t.sample?' · Sample':''}</small><b>${esc(t.title)}</b><span>${esc(fmtRange(t.start,t.end))} · ${t.days.length} days</span></div><i class="marr" aria-hidden="true">→</i></a>`}
 function tripMatches(t){if(TF==='live'&&t.status!=='live')return false;if(TF==='soon'&&t.status!=='upcoming')return false;if(TF==='done'&&t.status!=='done')return false;
  if(!TQ)return true;const q=TQ.toLowerCase();return (t.title+' '+t.short+' '+t.route+' '+Object.values(t.places).map(p=>p.n+' '+(p.st||'')).join(' ')+' '+t.days.map(d=>d.title).join(' ')).toLowerCase().includes(q)}
-function posterCard(t){
- const i=TripArt.world(t.id,t.def?.meta),status=stInfo(t)
- return `<a class="travelPoster" style="--base:${TripArt.colors[i][0]}" href="${esc(openUrl(t))}"><div aria-hidden="true">${t.local.collage.length?photos(t):TripArt.art(i)}</div><small>${esc(status.pill)} · ${t.days.length} days</small><strong>${esc(t.title)}</strong><span>${esc(fmtRange(t.start,t.end))}　→</span></a>`
+let featured=0
+function posterCard(t,mini=false){
+ const i=TripArt.world(t.id,t.def?.meta),status=stInfo(t),date=esc(fmtRange(t.start,t.end))
+ return `<a class="travelPoster ${mini?'mini':'lead'}" style="--base:${TripArt.colors[i][0]}" href="${esc(openUrl(t))}"><div aria-hidden="true">${t.local.collage.length?photos(t):TripArt.art(i)}</div><small>${mini?date:esc(status.pill)}</small><strong>${esc(t.title)}</strong>${mini?'<i>→</i>':`<span>${date}　·　${t.days.length} days</span><b>Open trip　→</b>`}</a>`
+}
+function calendar(list){
+ const pos=((featured%list.length)+list.length)%list.length
+ const more=list.filter((_,j)=>j!==pos)
+ return `<div class="collection"><div class="calTitle"><h1>${list.some(t=>t.status==='live')?'Your trips':'Upcoming trips'}</h1>${more.length?'<button data-step="-1" aria-label="Previous trip">←</button><button data-step="1" aria-label="Next trip">→</button>':''}</div>${posterCard(list[pos])}${more.length?`<div class="calMore">More on the calendar <small>${String(more.length).padStart(2,'0')}</small></div><div class="calGrid">${more.map(t=>posterCard(t,true)).join('')}</div>`:''}</div>`
 }
 function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
  const real=TRIPS.some(t=>!t.sample&&t.id!=='andaman');
  const list=TRIPS.filter(t=>(!t.sample||!real&&!F.hidden.ids.includes(t.id))&&(!t.sample||TF==='all'&&!TQ)&&tripMatches(t)).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||order[a.status]-order[b.status]||(a.status==='done'?(a.start>b.start?-1:1):(a.start<b.start?-1:1))||(a.sample?1:0)-(b.sample?1:0));
  const ui=(window.MTP&&window.MTP.cur().ui)||'journal';
+ const upcoming=list.filter(t=>t.status!=='done'&&!t.sample&&t.id!=='andaman')
+ if(upcoming.length){
+  el.className='posterShelf'
+  const history=list.filter(t=>!upcoming.includes(t))
+  el.innerHTML=calendar(upcoming)+(history.length?`<div class="calMore">Memories</div><div class="mfeed">${history.map(cardEntry).join('')}</div>`:'')
+  return
+ }
  if(!list.length){el.className='mcards';el.innerHTML=`<div class="mcard mempty">${TQ?'No trip matches “'+esc(TQ)+'”.':'Nothing here yet.'}</div>`;return}
  if(ui==='journal'){el.className='mfeed';el.innerHTML=list.map(cardEntry).join('')}
  else if(ui==='glass'){el.className='mbento';el.innerHTML=list.map((t,i)=>cardTile(t,i===0)).join('')}
@@ -313,14 +326,18 @@ function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHou
   :ui==='pastel'?head(esc(greet)+' 👋','Where to next?',avatars())
   :ui==='glass'?head(esc(greet),'My Trips',avatars())
   :head(esc(greet),'My Trips',avatars());
- if(installNeeded())h+=`<div class="mcard"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
+ const posters=TRIPS.some(t=>t.status!=='done'&&t.id!=='andaman'&&!t.sample)
+ if(posters)h=`<div class="brandLine"><strong><i>✈</i>My Trips</strong>${SHELF.length?'<button data-weekend="1">Weekends</button>':''}<button data-find="1" aria-expanded="${!!TQ||TF!=='all'}">Find trips</button><button class="mgear" data-a="settings" aria-label="Settings"><span id="msync" class="msync"></span>⚙</button></div><div id="findTrips" ${TQ||TF!=='all'?'':'hidden'}>`
+ if(!posters&&installNeeded())h+=`<div class="mcard"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
  h+=`<label class="msearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="mq" type="search" placeholder="Search trips, places, days" value="${esc(TQ)}" autocomplete="off" aria-label="Search trips"></label>`;
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
+ if(posters)h+='</div>'
  h+=`<div id="mcards" class="mcar"></div>`;
  h+=`<div class="msec mqh"><h2>${ui==='journal'?'The ledger':'At a glance'}</h2></div><div class="mquick">${[['🧳',P.trips,'trips'],['🗓️',P.days,'days away'],['📷',P.photos,'photos'],['🧭',P.km>=1000?(Math.round(P.km/100)/10)+'k':P.km,'km travelled']].map(([e,v,l])=>`<div><em aria-hidden="true">${e}</em><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>`;
  if(SHELF.length)h+=shelfHtml();
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
  h+=`<div class="msec"><h2>Next adventure</h2></div><div class="mcard mplan"><div class="mpi" aria-hidden="true">✦</div><div><b>Plan a new trip with Claude</b><p>Tell Claude where and when in your chat. Claude plans it with you, gives it a brand-new look and adds it here, on both phones.</p><div class="mpb"><button class="mbtn ghost" data-a="import">Import a trip file</button></div></div></div>`;
+ if(posters&&installNeeded())h+='<div class="mcard">Use Share → Add to Home Screen for offline access. <button class="mlink" data-a="hint">Got it</button></div>'
  h+=`<p class="mfoot">${esc(BUILD)}</p>`;$('mpane').innerHTML=h;drawCards()}
 
 /* ---------------- weekend road trips: ready-made plans that become a dated trip when you pick a weekend ---------------- */
@@ -487,6 +504,9 @@ document.addEventListener('click',async e=>{try{
  if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
  if(b.dataset.uitrip){window.MTP.set('mt_uitrip',b.dataset.uitrip);document.querySelectorAll('[data-uitrip]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));toast(b.dataset.uitrip==='1'?'Trips will use your look':'Trips keep their own design');return}
  if(b.dataset.wkd){const i=$('wkd');if(i)i.value=b.dataset.wkd;document.querySelectorAll('[data-wkd]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return}
+ if(b.dataset.step){featured+=Number(b.dataset.step);drawCards();return}
+ if(b.dataset.find){const f=$('findTrips');f.hidden=!f.hidden;b.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)$('mq').focus();return}
+ if(b.dataset.weekend){document.querySelector('.mshelf')?.scrollIntoView({block:'center'});return}
  if(b.dataset.tf){TF=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawCards();return}
  if(a==='close')close();
  else if(a==='settings')settingsSheet();

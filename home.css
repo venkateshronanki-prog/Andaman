@@ -434,3 +434,35 @@ label{display:grid;gap:5px;font-size:.78em;font-weight:700;color:var(--m-soft);l
 .travelPoster:before{content:'';z-index:-1;background:linear-gradient(0deg,var(--base),transparent 88%)}
 .travelPoster strong{font:clamp(36px,10vw,72px)/1 TripPoster;text-transform:uppercase;overflow-wrap:anywhere;max-width:100%}
 .travelPoster small{text-transform:uppercase;letter-spacing:1.5px;font-weight:bold}
+#mpane:has(.brandLine){font-family:'DM Sans',sans-serif}
+html[data-ui=journal][data-th=paper] #mpane:has(.brandLine){background:#faf7ef;color:#193639}
+.brandLine,.calTitle,.calMore{display:flex;align-items:center;gap:10px}
+.brandLine{padding:6px 0 17px;border-bottom:1px solid var(--m-line);margin-bottom:12px}
+.brandLine strong,.calMore{font:bold 25px/1.1 'DM Sans',sans-serif;letter-spacing:-1px;margin-right:auto}
+.brandLine i,.travelPoster i{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:100%;font:24px Arial}
+.brandLine i{background:#ff6038;color:white;transform:rotate(-24deg);margin-right:9px}
+.brandLine button,.calTitle button{background:none;color:inherit;border:0;cursor:pointer;min-height:42px;font:700 15px 'DM Sans',sans-serif}
+.brandLine .mgear{font:24px Arial}
+.calTitle{margin:24px 0 18px}
+#mpane .calTitle h1{font:clamp(38px,5vw,70px)/1 TripPoster;text-transform:uppercase;letter-spacing:0;margin:0 auto 0 0}
+.calTitle button{width:44px;border-radius:50%;border:1px solid #88968f80;font-size:21px}
+.calMore{justify-content:space-between;margin:30px 0 16px}
+.calMore small{font:700 12px monospace;letter-spacing:2px}
+.calGrid{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#mcards .lead{height:clamp(375px,36vw,450px);justify-content:center;padding:5%;gap:12px}
+#mcards .lead:before{background:linear-gradient(90deg,var(--base),transparent 76%)}
+#mcards .lead strong{font-size:clamp(65px,9vw,135px);letter-spacing:-.025em}
+.lead b{padding:15px 24px;border-radius:40px;background:#fff9e7;color:#132d30;margin-top:16px;font-size:15px}
+.lead small:before{content:'';display:inline-block;background:#ff7244;width:9px;height:9px;margin-right:10px;border-radius:50%}
+#mcards .mini{grid-column:auto;min-height:220px;margin:0}
+#mcards .mini strong{font-size:42px}
+.mini i{position:absolute;top:15px;right:15px;background:#fff9e7;color:#193639}
+@media(max-width:740px){
+.brandLine{gap:3px}.brandLine strong{font-size:21px}.brandLine i{width:31px;height:31px;font-size:20px;margin-right:5px}.brandLine button{font-size:13px;padding:5px}
+.calTitle{gap:6px}#mpane .calTitle h1{font-size:9vw}.calTitle button{width:37px;min-height:37px;padding:0}
+#mcards .lead{height:auto;min-height:clamp(340px,52svh,440px);justify-content:end;padding:25px}
+#mcards .lead>div>svg{height:70%}
+#mcards .lead:before{background:linear-gradient(0deg,var(--base) 21%,transparent 78%)}
+#mcards .lead strong{font-size:clamp(46px,16vw,86px)}
+.calGrid{grid-template-columns:1fr;gap:14px}.calMore{font-size:21px}
+}

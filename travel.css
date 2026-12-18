@@ -57,3 +57,47 @@ html:not([data-uitrip]):not(.kn) #nav button[aria-selected=true]{color:var(--tri
 .toolsGroup input:not(.sw){min-width:0;max-width:100%}
 @media(max-width:400px){.toolsGroup{padding:12px}#layer .shb{padding-inline:10px}}
 @media(orientation:landscape) and (max-height:550px){#pane,#nav{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}.sheet.sh2{max-width:min(680px,88vw)}}
+.tripBanner{position:relative;isolation:isolate;border-radius:21px;padding:26px;color:#fff7dc;background:var(--tripink);overflow:hidden;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.posterArt,.posterArt:after,.posterArt svg,.posterArt img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
+.posterArt{z-index:-1}.posterArt:after{content:'';background:linear-gradient(90deg,var(--tripink) 8%,transparent 88%)}
+.tripBanner strong{font:76px/.98 Poster;text-transform:uppercase;overflow-wrap:anywhere;letter-spacing:-.02em}
+.tripBanner small,.bookSpread small{font:bold 11px 'DM Sans',sans-serif;letter-spacing:1.5px;text-transform:uppercase}
+.tripBanner span{font-size:15px}.tripBanner button{position:absolute;right:12px;top:10px;color:white;border:0;background:#142831aa;border-radius:22px;padding:9px 12px;font-size:12px}
+.bookSpread{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:34px;margin-top:24px}
+.bookSpread>div{min-width:0}
+#pane .bookSpread .chips{padding:0;margin:0 0 18px;gap:7px;background:none;position:static}
+#pane .bookSpread .chip{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;min-width:49px;flex:1 0 49px;padding:9px 2px;gap:1px;border:1px solid #0001;min-height:68px}
+.bookSpread .chip b{font:28px/1 Poster}.bookSpread .chip span{color:inherit;font:bold 12px 'DM Sans',sans-serif}
+.dayTitle{display:flex;justify-content:space-between;gap:7px;align-items:center;margin:0 0 15px}.dayTitle h1{overflow-wrap:anywhere}.dayTitle small{white-space:nowrap}
+#pane .agenda{padding:0;margin:0;list-style:none}
+#pane .agenda li{position:relative;display:grid;grid-template-columns:46px 36px minmax(0,1fr);gap:10px;align-items:start;padding:0 0 12px;border:none;background:none;box-shadow:none;margin:0;overflow:hidden}
+.agenda time{font:bold 15px/36px 'DM Sans',sans-serif}
+.agenda li>i{display:grid;place-items:center;position:relative;height:36px;color:var(--tripink);background:var(--paper);border-radius:50%}
+.agenda li:not(:last-child)>i:after{content:'';position:absolute;top:36px;height:400px;border-left:2px dashed #879a9a77}
+.agenda details,.packBox,.paperPass{background:var(--card);color:var(--ink);border:1px solid #0001;border-radius:18px;padding:16px;box-shadow:0 3px 0 #00000005;min-width:0;overflow-wrap:anywhere}
+.agenda summary{list-style:none;font-weight:700;cursor:pointer}.agenda summary::-webkit-details-marker{display:none}.agenda summary:before{content:'+';float:right;margin-left:6px}.agenda [open] summary:before{content:'−'}.agenda .done summary{text-decoration:line-through}.agenda .cur details{outline:2px solid var(--sun);outline-offset:-2px}
+.agendaBody{margin-top:10px}.agendaTools,.agendaTools .acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-direction:row}
+.agendaTools .th{width:39px;height:39px}.agendaTools .th svg{width:36px;height:36px}.agendaLink{border:none;color:inherit;background:none;font-weight:700;padding:8px 0}
+.bookSpread .addrow{display:flex;gap:8px;margin:4px 0 15px}.bookSpread .addrow button{flex:1;width:auto;margin:0;font-size:14px;padding:12px 6px}
+.packBox,.paperPass{display:block;width:100%;text-align:left;padding:20px;margin-bottom:16px}
+.paperPass{background:var(--paper);color:var(--tripink);cursor:pointer}
+.paperPass strong,.packBox strong{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:12px 0;font:bold 21px/1.2 'DM Sans',sans-serif;letter-spacing:-.5px}
+.paperPass strong{font:34px/1 Poster;text-transform:uppercase}.paperPass>div{margin:16px -20px 0;border-top:2px dashed #0003;display:flex;align-items:center;justify-content:space-between;padding:16px 20px 0;font-weight:bold}
+.paperPass i{height:26px;width:40%;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px,currentColor 5px 6px,transparent 6px 9px,currentColor 9px 13px,transparent 13px 15px)}
+.packBox>div{height:10px;border-radius:8px;background:#8882;overflow:hidden;margin:16px 0}.packBox i{display:block;height:100%;background:var(--accent)}
+html:not([data-uitrip]) #app #nav{align-self:center;width:min(94%,540px);margin:6px 0 max(12px,var(--sab));padding:7px 7px calc(7px + var(--lift,0px));border-radius:25px;box-shadow:0 10px 30px #1233}
+@media(max-width:740px){
+.bookSpread{display:block;margin-top:16px}.tripBanner{min-height:140px;padding:17px}.tripBanner strong{font-size:clamp(36px,11vw,65px)}.tripBanner small{font-size:9px}.tripBanner span{font-size:13px}.tripBanner .posterArt{left:15%;width:85%}.posterArt:after{background:linear-gradient(90deg,var(--tripink),transparent 98%)}
+#pane .dayTitle h1{font-size:36px}#pane .agenda li{gap:7px;grid-template-columns:42px 34px minmax(0,1fr)}.agenda details{padding:14px;font-size:15px}
+}
+/* Let the dock reach the safe area while the visible pill floats above it. */
+html:not([data-uitrip]) #app #nav{position:relative;isolation:isolate;margin:6px 0 0;padding-bottom:calc(7px + max(12px,var(--sab)) + var(--lift,0px));background:transparent;box-shadow:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html:not([data-uitrip]) #app #nav:before{content:'';position:absolute;inset:0 0 max(12px,var(--sab));border-radius:25px;background:var(--tripink);box-shadow:0 10px 30px #1233;z-index:-1}
+html:not([data-uitrip]) #app #nav button{color:#fffdf2}
+html:not([data-uitrip]) #app #nav button[aria-selected=true]{color:var(--tripink);background:#fff5db;border-radius:17px}
+#pane .agenda .acts .ck{border-color:var(--soft)}
+#pane .agenda .acts .ck svg{opacity:.45;color:var(--soft)}
+#pane .agenda .done .acts .ck svg{color:white;opacity:1}
+#pane .tripBanner small{max-width:70%}
+#pane .tripBanner strong{padding-top:4px}
+@media(max-width:375px){#pane .bookSpread .chip{min-width:44px;flex-basis:44px}.agendaTools .acts{gap:4px}}
