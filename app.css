@@ -373,7 +373,7 @@ label.pk{display:flex;flex-direction:row;align-items:flex-start;gap:12px;text-tr
 .ov.top{align-items:flex-start;padding:calc(var(--sat) + 64px) 12px 12px}.ov.top .sheet{border-radius:24px;max-height:calc(100% - 24px);border-bottom:1px solid var(--hi,var(--line))}
 
 /* ===== My Trips: back link, read-only memories ===== */
-.mtback{display:inline-flex;align-items:center;gap:3px;margin:0 0 6px -4px;padding:4px 10px 4px 4px;border-radius:99px;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.mtback{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px -6px;padding:8px 14px 8px 8px;min-height:40px;border-radius:99px;font-size:15px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700;color:var(--accent);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .mtback:active{background:var(--line)}
 html.ro .addrow,html.ro .tl .acts [data-edit],html.ro .tl .ck,html.ro .cover .photo,html.ro .th i,html.ro .gl-bs,html.ro .dl{display:none!important}
 html.ro .tl .th{pointer-events:auto}
@@ -460,3 +460,7 @@ html.ro .ls input:disabled+span{opacity:.85}
  nav{padding-left:max(10px,calc((100% - 720px)/2));padding-right:max(10px,calc((100% - 720px)/2))}
  .ov{align-items:center}.sheet{border-radius:26px;max-width:680px}
 }
+
+.edbar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--butter);color:var(--butter-s)}
+.edbar span{flex:1;min-width:0;display:grid}.edbar b{font-size:14px}.edbar small{font-size:12px;opacity:.85}
+.edbar button{flex:none;min-height:40px;padding:8px 14px;border-radius:999px;border:0;background:var(--ink);color:var(--card);font-weight:700;font-size:13px}

@@ -14,3 +14,4 @@ Browser tests (Playwright + Chromium) with an in-memory Firestore. Nothing here 
 - `shots.py`: screenshots of each look into the shots folder, for eyeballing.
 - `shots_ipad.py`: iPad portrait and landscape screenshots of each look.
 - `t_vault.py`: personal documents from the Andaman trip go into the family vault; trip papers stay; no duplicates across phones; deletions stick.
+- `t_fixes.py`: a network that never answers still shows the trips; Done editing on every tab; diagnostics in Settings; sharper shared photos.

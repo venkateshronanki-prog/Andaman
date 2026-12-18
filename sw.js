@@ -1,5 +1,5 @@
 /* My Trips service worker: cache everything, serve from cache, refresh in the background. */
-const V='mt-v3';
+const V='mt-v4';
 const OPT=['pdf.min.js','pdf.worker.min.js','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
 const CORE=['./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','app.css','app.js','payload.js','scenes.js','config.js','pdf.min.js','pdf.worker.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);
@@ -16,7 +16,10 @@ self.addEventListener('activate',e=>{e.waitUntil((async()=>{const c=await caches
  await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
  e.respondWith((async()=>{const c=await caches.open(V);
-  if(u.pathname.endsWith('/trips.json')){try{const res=await fetch(r,{cache:'no-cache'});if(res&&res.ok){c.put(r,res.clone());return res}}catch(x){}const h=await c.match(r,{ignoreSearch:true});return h||new Response('[]',{headers:{'Content-Type':'application/json'}})}
+  if(u.pathname.endsWith('/trips.json')){const h=await c.match(r,{ignoreSearch:true});
+   // a slow connection must never hold up the trip list: wait at most 3.5 s for the network, then use the saved copy
+   const net=fetch(r,{cache:'no-cache'}).then(res=>{if(res&&res.ok){c.put(r,res.clone());return res}return null}).catch(()=>null);
+   const res=await Promise.race([net,new Promise(ok=>setTimeout(()=>ok(null),h?3500:12000))]);if(res)return res;if(h){e.waitUntil(net);return h}return new Response('[]',{headers:{'Content-Type':'application/json'}})}
   const hit=await c.match(r,{ignoreSearch:true});
   const net=fetch(r).then(res=>{if(res&&res.ok)c.put(r,res.clone());return res}).catch(()=>null);
   if(hit){e.waitUntil(net);return hit}

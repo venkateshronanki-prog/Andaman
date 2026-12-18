@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-v3';
+const CACHE='mt-v4';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -247,7 +247,7 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
 const stat=()=>`<div class="stat" id="stat"></div>`;
 function goHome(){try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
 window.goHome=goHome;
-const back=()=>`<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`;
+const back=()=>`<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
 
 /* ================= views ================= */
 function drawNav(){$('nav').innerHTML=tabsNow().map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
@@ -410,8 +410,16 @@ function pickPhoto(id){const pk=$('pick');pk.onchange=()=>{const f=pk.files&&pk.
  r.onload=()=>{const im=new Image();im.onerror=()=>toast('That file is not a photo');im.onload=async()=>{
   const enc=(maxW,q0,limit,minQ)=>{let w=Math.min(maxW,im.width),q=q0,u;const cv=document.createElement('canvas');
    for(let i=0;i<8;i++){cv.width=w;cv.height=Math.max(1,Math.round(im.height*w/im.width));const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,cv.width,cv.height);u=cv.toDataURL('image/jpeg',q);if(u.length<limit)break;w=Math.round(w*.85);q=Math.max(minQ,q-.04)}return u};
-  const url=enc(1100,.76,330000,.5),hi=enc(2200,.88,1800000,.7);
+  const url=enc(1800,.86,680000,.62),hi=enc(2600,.9,2600000,.75);
   await setPh(id,url);if(hi.length>url.length*1.15)await setPh('hi-'+id,hi);else await setPh('hi-'+id,null);queueSet('photos/'+id,{img:url,by:DEV(),at:Date.now()});closeLayer();render('keep');toast('Photo saved')};im.src=r.result};r.readAsDataURL(f);pk.value=''};pk.click()}
+/* Photos were first shared small (about 1100 px). Where this phone still has its sharp copy, share a much better one
+   (up to 1800 px, about 680 KB) so the other phone and the memories look right. Runs once per phone, quietly. */
+async function sharpen(){try{if(lsGet(LK('sharp2'),'')==='1')return;const ids=Object.keys(phMem).filter(k=>k.startsWith('hi-')&&!k.startsWith('hi-ud-')).map(k=>k.slice(3)).filter(id=>phMem[id]&&phMem[id].length<450000);
+ for(const id of ids){const hi=getPh('hi-'+id);if(!hi)continue;const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=hi});if(!im)continue;
+  let w=Math.min(1800,im.width),q=.86,u='';const cv=document.createElement('canvas');for(let i=0;i<8;i++){cv.width=w;cv.height=Math.max(1,Math.round(im.height*w/im.width));const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,cv.width,cv.height);u=cv.toDataURL('image/jpeg',q);if(u.length<680000)break;w=Math.round(w*.88);q=Math.max(.62,q-.04)}
+  if(u&&u.length>getPh(id).length*1.2&&u.length<700000){await setPh(id,u);queueSet('photos/'+id,{img:u,by:DEV(),at:Date.now()})}
+  await new Promise(r=>setTimeout(r,250))}
+ lsSet(LK('sharp2'),'1')}catch(e){}}
 async function rmPhoto(id){await setPh(id,null);await setPh('hi-'+id,null);delete SYNC.phut[id];queueDel('photos/'+id);closeLayer();render('keep');toast('Photo removed')}
 function curPal(){try{return localStorage.getItem('an_pal')||'lagoon'}catch(e){return'lagoon'}}
 function setPal(n){try{localStorage.setItem('an_pal',n)}catch(e){}if(window.applyPal)window.applyPal(n);document.querySelectorAll('.pal').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.pal===n)))}
@@ -742,7 +750,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='My Trips · build 15 Dec 2026 C';
+const BUILD='My Trips · build 18 Dec 2026 E';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
@@ -996,8 +1004,8 @@ function whoPaid(ex){try{const by={};ex.forEach(e=>{if(e.pb)by[e.pb]=(by[e.pb]||
 
 /* ================= Memories: completed trips ================= */
 function doneSet(){const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}return dn}
-function memPhotos(){const out=[];DAYS.forEach(d=>{const cv=getPh('cover-'+d.n);if(cv)out.push({id:'cover-'+d.n,n:d.n,cap:d.title,src:cv});
- itemsFor(d.n).forEach(it=>{const p=getPh(it.id);if(p)out.push({id:it.id,n:d.n,cap:it.t+' · '+it.x,src:p})})});return out}
+function memPhotos(){const out=[];DAYS.forEach(d=>{const cv=getPh('cover-'+d.n);if(cv)out.push({id:'cover-'+d.n,n:d.n,cap:d.title,src:getPh('hi-cover-'+d.n)||cv});
+ itemsFor(d.n).forEach(it=>{const p=getPh(it.id);if(p)out.push({id:it.id,n:d.n,cap:it.t+' · '+it.x,src:getPh('hi-'+it.id)||p})})});return out}
 function viewMem(){const P=memPhotos(),dn=doneSet();let tot=0,don=0;DAYS.forEach(d=>{const its=itemsFor(d.n);tot+=its.length;don+=its.filter(i=>dn.has(i.id)).length});
  const paid=BOOK.reduce((a,b)=>a+(+b.amt||0),0),spent=expList().reduce((a,b)=>a+b.a,0),fl=flightsAll().length,fe=ferriesAll().length,pl=Object.keys(TC.sites).length;
  const col=P.slice(0,5);const art=col.length?`<div class="mcol n${col.length}">${col.map(p=>`<img src="${p.src}" alt="" data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}">`).join('')}</div>`:`<div class="art">${SC[TC.heroScene]||SC.sunset||''}</div>`;
@@ -1106,6 +1114,7 @@ document.addEventListener('click',e=>{
  else if(a==='lock'){(async()=>{await IDB.del('kv','key');await idbWrite('mytrips','kv','key',undefined);await idbWrite('an-trip','kv','key',undefined);location.replace('index.html')})()}
  else if(a==='hint'){ST.ui.nohint=true;save();render('keep')}
  else if(a==='pvon'){ST.ui.pv={day:sel||DAYS[0].n,m:480};save();render('saved')}
+ else if(a==='editdone'){lsSet(ED_KEY,'0');tab='mem';render('saved');toast('Back to read-only memories')}
  else if(a==='editsw'){lsSet(ED_KEY,b.checked?'1':'0');closeLayer();render('saved');toast(b.checked?'Editing is on for this trip':'Back to read-only memories')}
  else if(a==='memedit'){openLayer(`<h2>Edit this trip?</h2><p class="route" style="margin:0">Editing lets you change photos, notes and ticks. Changes are shared with your partner. You can switch back to read-only memories in Settings.</p><div class="row"><button class="btn" data-a="memeditgo">Turn on editing</button><button class="btn plain" data-a="close">Cancel</button></div>`)}
  else if(a==='memeditgo'){lsSet(ED_KEY,'1');closeLayer();tab='today';render('saved');toast('Editing is on for this trip')}
@@ -1155,7 +1164,7 @@ function start(){
  RO=roMode();if(RO&&!QS.get('d'))tab='mem';if(QS.get('d')&&dayOf(+QS.get('d'))){sel=+QS.get('d');tab='today'}
  if(c.live&&ST.ui.day&&ST.ui.day!==TC.iso[c.day]&&!ST.ui.pv){sel=c.day;tab='today'}
  try{const seen=+lsGet(LK('seen'),'0');if(c.live&&!ST.ui.pv&&(!seen||Date.now()-seen>20*60e3)){sel=c.day;tab='today'}}catch(e){}
- render('saved');loadExtras();locFix();
+ render('saved');loadExtras();locFix();setTimeout(sharpen,4000);
  if(ST.cf.length)showConflict();
  poll(true);flush()}
 (function(){let x0=0,y0=0,t0=0,ok=false,pull=0;const P=()=>document.getElementById('pane');

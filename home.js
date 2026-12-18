@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-v3';
-const BUILD='My Trips · build 15 Dec 2026 D';
+const CACHE='mt-v4';
+const BUILD='My Trips · build 18 Dec 2026 E';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -24,13 +24,20 @@ function ageOn(dob,on){const a=isoP(dob),b=isoP(on||todayIso());if(!a||!b)return
 function monthsOn(dob,on){const a=isoP(dob),b=isoP(on||todayIso());if(!a||!b)return null;let m=(b.y-a.y)*12+(b.mo-a.mo);if(b.d<a.d)m--;return m<0?null:m}
 
 /* ---------------- IndexedDB (stores kv and ph in every database of this app) ---------------- */
-function dbOpen(name){return new Promise(res=>{try{const r=indexedDB.open(name);r.onupgradeneeded=()=>{const d=r.result;['kv','ph'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s)})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+const TO=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
+function dbOpen(name){return TO(dbOpen0(name),4000,null)}
+function dbOpen0(name){return new Promise(res=>{try{const r=indexedDB.open(name);r.onupgradeneeded=()=>{const d=r.result;['kv','ph'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s)})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
 const DBC={};
 async function db(name){if(DBC[name])return DBC[name];const d=await dbOpen(name);if(d){DBC[name]=d;d.onversionchange=()=>{try{d.close()}catch(e){}delete DBC[name]}}return d}
-async function dget(name,store,key){const d=await db(name);if(!d||!d.objectStoreNames.contains(store))return undefined;return new Promise(res=>{try{const q=d.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})}
-async function dset(name,store,key,val){const d=await db(name);if(!d)return false;return new Promise(res=>{try{const t=d.transaction(store,'readwrite');val===undefined?t.objectStore(store).delete(key):t.objectStore(store).put(val,key);t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)}catch(e){res(false)}})}
-async function dkeys(name,store){const d=await db(name);if(!d||!d.objectStoreNames.contains(store))return[];return new Promise(res=>{try{const q=d.transaction(store).objectStore(store).getAllKeys();q.onsuccess=()=>res((q.result||[]).map(String));q.onerror=()=>res([])}catch(e){res([])}})}
-async function dexists(name){try{if(indexedDB.databases){const L=await indexedDB.databases();return L.some(x=>x.name===name)}}catch(e){}return true}
+async function dget(name,store,key,again){const d=await db(name);if(!d||!d.objectStoreNames.contains(store))return undefined;let stale=false;
+ const v=await TO(new Promise(res=>{try{const q=d.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){stale=true;res(undefined)}}),4000,undefined);
+ if(stale&&!again){delete DBC[name];return dget(name,store,key,true)}return v}
+async function dset(name,store,key,val,again){const d=await db(name);if(!d)return false;let stale=false;const v=await TO(new Promise(res=>{try{const t=d.transaction(store,'readwrite');val===undefined?t.objectStore(store).delete(key):t.objectStore(store).put(val,key);t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)}catch(e){stale=true;res(false)}}),5000,false);
+ if(stale&&!again){delete DBC[name];return dset(name,store,key,val,true)}return v}
+async function dkeys(name,store,again){const d=await db(name);if(!d||!d.objectStoreNames.contains(store))return[];let stale=false;
+ const v=await TO(new Promise(res=>{try{const q=d.transaction(store).objectStore(store).getAllKeys();q.onsuccess=()=>res((q.result||[]).map(String));q.onerror=()=>res([])}catch(e){stale=true;res([])}}),4000,[]);
+ if(stale&&!again){delete DBC[name];return dkeys(name,store,true)}return v}
+async function dexists(name){try{if(indexedDB.databases){const L=await TO(indexedDB.databases(),1500,null);if(Array.isArray(L))return L.some(x=>x.name===name)}}catch(e){}return true}
 
 /* ---------------- crypto ---------------- */
 let K=null,RAW=null,FAMID=null;
@@ -144,28 +151,34 @@ function summarise(def,src){const M=def.meta||{},id=String(def.id||M.id||'').rep
 async function andamanSummary(){let P=null;try{P=JSON.parse(td.decode(await openBytes(unb64(window.PAYLOAD.ct))))}catch(e){}
  const book=P?P.book:[];return Object.assign({},AN,{src:'built-in',days:(P?P.days:[]).map(d=>({n:d.n,date:'2026-10-'+String(d.n).padStart(2,'0'),title:d.title,its:d.items.map(i=>({id:i.id,t:i.t,x:i.x}))})),
   flights:book.filter(b=>b.k==='Flight').length,ferries:book.filter(b=>b.k==='Ferry').length,hotels:new Set(book.filter(b=>b.k==='Stay').map(b=>String(b.t).split(',')[0])).size,paid:book.reduce((a,b)=>a+(+b.amt||0),0)})}
-async function loadRepoTrips(){const out=[];let L=null;
- try{const r=await fetch('trips.json',{cache:'no-cache'});if(r.ok)L=await r.json()}catch(e){}
+function fetchT(u,o,ms){const c=window.AbortController?new AbortController():null;const t=setTimeout(()=>{try{c&&c.abort()}catch(e){}},ms||6000);return fetch(u,Object.assign({},o||{},c?{signal:c.signal}:{})).finally(()=>clearTimeout(t))}
+async function loadRepoTrips(net){const out=[];let L=null;
+ if(net!==false){try{const r=await fetchT('trips.json',{cache:'no-cache'},6000);if(r.ok)L=await r.json()}catch(e){}}
  if(!Array.isArray(L)){try{const c=await dget('mytrips','kv','trips_json');if(Array.isArray(c))L=c}catch(e){}}else dset('mytrips','kv','trips_json',L);
  for(const e of(L||[])){if(!e||!e.id||!e.file)continue;const id=String(e.id).replace(/[^\w-]/g,'');let def=null;
-  try{const r=await fetch(e.file);if(r.ok){def=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(def){def.id=def.id||id;await dset('mytrips','kv','tripdef:'+id,await seal(def))}}}catch(x){}
+  if(net!==false)try{const r=await fetchT(e.file,{},8000);if(r.ok){def=JSON.parse(td.decode(await openBytes(new Uint8Array(await r.arrayBuffer()))));if(def){def.id=def.id||id;await dset('mytrips','kv','tripdef:'+id,await seal(def))}}}catch(x){}
   if(!def){try{const s=await dget('mytrips','kv','tripdef:'+id);if(typeof s==='string')def=await unseal(s)}catch(x){}}
   try{if(def){def.id=def.id||id;if(e.css&&def.meta){def.meta.design=Object.assign({},def.meta.design||{},{css:e.css})}const s=summarise(def,'repo');if(s){if(e.sample)s.sample=1;out.push(s)}}}catch(x){}}
  return out}
 async function loadImported(){const out=[];for(const def of F.trips.list){if(!def||typeof def!=='object')continue;try{const s=summarise(def,'import');if(s){out.push(s);await dset('mytrips','kv','tripdef:'+s.id,await seal(def))}}catch(e){}}return out}
 async function tripLocal(t){const o={photos:0,collage:[],spent:0,done:0,total:0,chk:{},state:null};
  try{if(!(await dexists(t.db)))return o;const keys=(await dkeys(t.db,'ph')).filter(k=>!k.startsWith('hi-')&&!k.startsWith('ud-'));o.photos=keys.length;
-  const pick=keys.filter(k=>k.startsWith('cover-')).concat(keys.filter(k=>!k.startsWith('cover-'))).slice(0,4);for(const k of pick){const v=await dget(t.db,'ph',k);if(typeof v==='string')o.collage.push({id:k,src:v})}
+  const pick=keys.filter(k=>k.startsWith('cover-')).concat(keys.filter(k=>!k.startsWith('cover-'))).slice(0,4);for(const k of pick){const v=(await dget(t.db,'ph','hi-'+k))||(await dget(t.db,'ph',k));if(typeof v==='string')o.collage.push({id:k,src:v})}
   const st=await dget(t.db,'kv','state');if(st&&st.syn){o.state=st;for(const id in(st.syn.exp||{}))o.spent+=+st.syn.exp[id].a||0;o.chk=st.syn.chk||{}}
   const all=new Set();t.days.forEach(d=>d.its.forEach(i=>all.add(i.id)));o.total=all.size;let dn=new Set(st&&Array.isArray(st.done)?st.done:[]);for(const k in o.chk)if(k.startsWith('a_')){o.chk[k]?dn.add(k.slice(2)):dn.delete(k.slice(2))}o.done=[...dn].filter(x=>all.has(x)).length}catch(e){}
  return o}
-async function buildTrips(){const list=[];try{list.push(await andamanSummary())}catch(e){}
- try{(await loadRepoTrips()).forEach(t=>{if(!list.some(x=>x.id===t.id))list.push(t)})}catch(e){}
+async function buildTrips(net){const list=[];try{list.push(await andamanSummary())}catch(e){logErr('andaman',e)}
+ try{(await loadRepoTrips(net)).forEach(t=>{if(!list.some(x=>x.id===t.id))list.push(t)})}catch(e){}
  try{(await loadImported()).forEach(t=>{if(!list.some(x=>x.id===t.id))list.push(t)})}catch(e){}
- const tday=todayIso();for(const t of list){t.status=tday<t.start?'upcoming':tday>t.end?'done':'live';t.local=await tripLocal(t);t.km=legKm(t);if(t.def)DEFS[t.id]=t.def}
- TRIPS=list}
+ const tday=todayIso();for(const t of list){try{t.status=tday<t.start?'upcoming':tday>t.end?'done':'live';t.local=await TO(tripLocal(t),6000,null)||{photos:0,collage:[],spent:0,done:0,total:0,chk:{},state:null};t.km=legKm(t);if(t.def)DEFS[t.id]=t.def}catch(e){logErr('trip '+t.id,e)}}
+ TRIPS=list;lsSet('mt_ntrips',String(list.length))}
 function legKm(t){let km=0;for(let i=1;i<t.legs.length;i++){const a=t.places[t.legs[i-1]],b=t.places[t.legs[i]];if(a&&b)km+=hav(a.la,a.lo,b.la,b.lo)}return Math.round(km)}
-let refreshing=false;async function refreshTrips(){if(refreshing||!K)return;refreshing=true;try{await buildTrips();soft()}finally{refreshing=false}}
+let refreshing=false;async function refreshTrips(){if(refreshing||!K)return;refreshing=true;try{await buildTrips();soft()}catch(e){logErr('refresh',e)}finally{refreshing=false}}
+/* a short record of problems, shown in Settings so a screenshot tells what went wrong */
+function logErr(w,e){try{const L=JSON.parse(lsGet('mt_log','[]')||'[]');L.unshift(new Date().toISOString().slice(5,16).replace('T',' ')+' '+w+': '+String(e&&(e.message||e.code)||e).slice(0,120));lsSet('mt_log',JSON.stringify(L.slice(0,6)))}catch(x){}}
+window.addEventListener('error',e=>logErr('page',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
+/* coming back to this page from the back/forward cache: database connections may have been closed */
+window.addEventListener('pageshow',e=>{if(e.persisted){for(const k in DBC)delete DBC[k];if(K)refreshTrips()}});
 
 
 /* ---------------- documents from the Andaman trip into the family vault ----------------
@@ -416,7 +429,7 @@ function settingsSheet(){const c=cfg();sheet(`<h2>Settings</h2>
  <div class="mcard"><small class="meye">Sharing</small><div>${!c?'Not set up':SY.denied?'Blocked. Check the Firebase rules.':SY.live?'Connected. Family, Kit and documents are shared with your partner.':'Offline right now. Changes are saved here and sent later.'}</div>${OB.length?`<small>${OB.length} change${OB.length>1?'s':''} waiting to send</small>`:''}</div>
  <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Reload latest version</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
- <p class="mnote">${esc(BUILD)}</p>
+ <p class="mnote">${esc(BUILD)} · ${TRIPS.length} trip${TRIPS.length===1?'':'s'} found · sync ${SY.live?'working':SY.denied?'refused':'waiting'}</p>${(()=>{let L=[];try{L=JSON.parse(lsGet('mt_log','[]')||'[]')}catch(e){}return L.length?`<details class="mcard" style="padding:10px 14px"><summary class="mnote" style="margin:0">Recent problems (${L.length})</summary><pre style="white-space:pre-wrap;font-size:11px;margin:8px 0 0">${esc(L.join('\n'))}</pre></details>`:''})()}
  <div class="mrow"><button class="mbtn plain" data-a="lock">Lock (forget passphrase)</button></div>`);
  storeInfo()}
 function refreshSheetLook(){const s=document.querySelector('.msheet .msb');if(!s)return;const t=s.scrollTop;settingsSheet();const n=document.querySelector('.msheet .msb');if(n)n.scrollTop=t}
@@ -481,7 +494,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
 async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
- await buildTrips();render();pull().finally(()=>anImport());flush();
+ await buildTrips(false);render();refreshTrips();pull().finally(()=>anImport());flush();
  // first time on a live or just-finished trip day: offer the trip directly
  try{if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
