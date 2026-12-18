@@ -85,11 +85,6 @@ window.Studio=(()=>{
    panels.forEach(p=>p.hidden=p!==selected)
    back.hidden=!selected;head.textContent=selected?.dataset.label||'Settings'
    body.dataset.section=selected?.dataset.panel||''
-   if(home&&!selected){
-    const theme=MTP.cur(),ui=MTP.UI[theme.ui]
-    body.querySelector('.prefHero b').textContent=ui.name
-    body.querySelector('.prefHero span').textContent=ui.themes[theme.eff]+' · '+root.dataset.layout
-   }
    body.scrollTop=0;animate(selected||menu,reverse)
   }
   current={body,close,show}
@@ -137,7 +132,7 @@ window.Studio=(()=>{
  let start
  document.addEventListener('touchstart',e=>{
   const t=e.touches[0];start=null
-  if(!active()||e.touches.length!==1||e.target.closest('input,textarea,select,#atlas,.film,.chips,.viewer,.mshelf,.calGrid'))return
+  if(!active()||e.touches.length!==1||e.target.closest('input,textarea,select,#atlas,.film,.chips,.viewer,.mshelf'))return
   const layer=e.target.closest('.studio')||(current&&!current.body.isConnected&&e.target.closest('.sheet'))
   if(layer||home&&t.clientX<32&&!e.target.closest('.mov'))start={x:t.clientX,y:t.clientY,layer,time:Date.now()}
  },{passive:true})
@@ -166,9 +161,6 @@ window.Studio=(()=>{
   if(!active())return
   const b=e.target.closest('button,a,summary,input[type=checkbox]')
   if(!b)return
-  if(motion()&&b.matches('button,summary')&&!b.closest('nav')&&!b.matches('[aria-pressed]')){
-   b.animate([{opacity:.68},{opacity:1}],{duration:210,easing:'ease-out'})
-  }
   if(b.matches('[data-d],[data-step]'))requestAnimationFrame(()=>animate(document.querySelector(b.dataset.step?'.lead':b.dataset.d?'.agenda':home?'#mpane':'#pane')))
  },true)
  if(home)apply()

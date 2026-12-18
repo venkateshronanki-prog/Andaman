@@ -11,7 +11,7 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-roamkin-3';
+const CACHE='mt-roamkin-2';
 const BUILD='Roamkin · build 19 Dec 2026 G';
 
 /* ---------------- dates (device local) ---------------- */
@@ -176,7 +176,7 @@ async function buildTrips(net){const list=[];try{list.push(await andamanSummary(
  try{(await loadRepoTrips(net)).forEach(t=>{if(!list.some(x=>x.id===t.id))list.push(t)})}catch(e){}
  try{(await loadImported()).forEach(t=>{if(!list.some(x=>x.id===t.id))list.push(t)})}catch(e){}
  const tday=todayIso();for(const t of list){try{t.status=tday<t.start?'upcoming':tday>t.end?'done':'live';t.local=await TO(tripLocal(t),6000,null)||{photos:0,collage:[],spent:0,done:0,total:0,chk:{},state:null};t.km=legKm(t);if(t.def)DEFS[t.id]=t.def}catch(e){logErr('trip '+t.id,e)}}
- shelfCache=null;TRIPS=list;lsSet('mt_ntrips',String(list.length))}
+ TRIPS=list;lsSet('mt_ntrips',String(list.length))}
 function legKm(t){let km=0;for(let i=1;i<t.legs.length;i++){const a=t.places[t.legs[i-1]],b=t.places[t.legs[i]];if(a&&b)km+=hav(a.la,a.lo,b.la,b.lo)}return Math.round(km)}
 let refreshing=false;async function refreshTrips(){if(refreshing||!K)return;refreshing=true;try{await buildTrips();soft()}catch(e){logErr('refresh',e)}finally{refreshing=false}}
 /* a short record of problems, shown in Settings so a screenshot tells what went wrong */
@@ -260,21 +260,7 @@ function syncDot(){const e=$('msync');if(!e)return;const n=OB.length;e.className
 function sheet(h,cls){let t='';const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(h);if(m){t=m[1];h=h.slice(m[0].length)}
  $('mlayer').innerHTML=`<div class="mov" id="mov"><div class="msheet ${cls||''}" role="dialog" aria-modal="true"${t?' aria-label="'+t.replace(/<[^>]*>/g,'').replace(/"/g,'&quot;')+'"':''}><div class="mshh" id="mshh"><i class="mgrab" aria-hidden="true"></i><h2>${t}</h2><button class="mdone" data-a="close">Done</button></div><div class="msb">${h}</div></div></div>`}
 function close(){Studio.dismiss();$('mlayer').innerHTML=''}
-// Retain only the Trips shelf while browsing other tabs. Data refreshes invalidate it.
-let shelfCache
-function render(keep){
- const p=$('mpane'),top=p.scrollTop
- if(keep)shelfCache=null
- if(!keep&&p.dataset.view==='trips'&&TAB!=='trips'&&p.querySelector('.brandLine')){
-  shelfCache=document.createDocumentFragment()
-  shelfCache.append(...p.childNodes)
- }
- p.dataset.view=TAB
- drawNav()
- try{
-  if(TAB==='trips'&&shelfCache){p.replaceChildren(shelfCache);shelfCache=null}
-  else ({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()
- }catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
+function render(keep){const p=$('mpane');const top=p.scrollTop;drawNav();try{({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()}catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
 let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimationFrame(softT);softT=requestAnimationFrame(()=>render(true))}
 const settingsKey=()=>`<button class="mgear" data-a="settings" aria-label="Settings"><span class="msync" id="msync"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>`
 const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="mhi">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}${settingsKey()}</div></header>`;
@@ -318,7 +304,7 @@ function posterCard(t,mini=false){
 function calendar(list){
  const pos=((featured%list.length)+list.length)%list.length
  const more=list.filter((_,j)=>j!==pos)
- return `<div class="collection"><div class="calTitle"><h1>${list.some(t=>t.status==='live')?'Your trips':'Upcoming trips'}</h1>${more.length?'<button data-step="-1" aria-label="Previous trip">←</button><button data-step="1" aria-label="Next trip">→</button>':''}</div>${posterCard(list[pos])}${more.length?`<div class="calMore">More on the calendar <small>${String(more.length).padStart(2,'0')}</small>${more.length>1?'<button class="pageTrips" data-page-trips="-1" aria-label="Previous calendar card">‹</button><button class="pageTrips" data-page-trips="1" aria-label="Next calendar card">›</button>':''}</div><div class="calGrid">${more.map(t=>posterCard(t,true)).join('')}</div>`:''}</div>`
+ return `<div class="collection"><div class="calTitle"><h1>${list.some(t=>t.status==='live')?'Your trips':'Upcoming trips'}</h1>${more.length?'<button data-step="-1" aria-label="Previous trip">←</button><button data-step="1" aria-label="Next trip">→</button>':''}</div>${posterCard(list[pos])}${more.length?`<div class="calMore">More on the calendar <small>${String(more.length).padStart(2,'0')}</small></div><div class="calGrid">${more.map(t=>posterCard(t,true)).join('')}</div>`:''}</div>`
 }
 function drawCards(){const el=$('mcards');if(!el)return;const order={live:0,upcoming:1,done:2};
  const real=TRIPS.some(t=>!t.sample&&t.id!=='andaman');
@@ -551,16 +537,9 @@ document.addEventListener('click',async e=>{try{
  if(b.dataset.tab){if(TAB===b.dataset.tab)return;Studio.navigate(b.dataset.tab);TAB=b.dataset.tab;render();return}
  if(b.dataset.fs){window.MTP.set('an_fs',b.dataset.fs);document.querySelectorAll('.mfs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render(true);return}
  if(b.dataset.ui){window.MTP.set('mt_ui',b.dataset.ui);render(true);refreshSheetLook();return}
- if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);document.querySelectorAll('.mthemes [data-th]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return}
- if(b.dataset.uitrip){window.MTP.set('mt_uitrip',b.dataset.uitrip);document.querySelectorAll('button[data-uitrip]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));toast(b.dataset.uitrip==='1'?'Trips will use your look':'Trips keep their own design');return}
+ if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
+ if(b.dataset.uitrip){window.MTP.set('mt_uitrip',b.dataset.uitrip);document.querySelectorAll('[data-uitrip]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));toast(b.dataset.uitrip==='1'?'Trips will use your look':'Trips keep their own design');return}
  if(b.dataset.wkd){const i=$('wkd');if(i)i.value=b.dataset.wkd;document.querySelectorAll('[data-wkd]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return}
- if(b.dataset.pageTrips){
-  const grid=document.querySelector('.calGrid'),n=grid.children.length
-  const stride=grid.children[1].offsetLeft-grid.children[0].offsetLeft
-  const pos=(Math.round(grid.scrollLeft/stride)+Number(b.dataset.pageTrips)+n)%n
-  grid.scrollTo({left:stride*pos,behavior:MTP.reduceMotion()||document.documentElement.dataset.motion==='off'?'auto':'smooth'})
-  return
- }
  if(b.dataset.step){featured+=Number(b.dataset.step);drawCards();return}
  if(b.dataset.find){const f=$('findTrips');f.hidden=!f.hidden;b.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)$('mq').focus();return}
  if(b.dataset.weekend){document.querySelector('.mshelf')?.scrollIntoView({block:'center'});return}
@@ -600,7 +579,7 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 
 /* ---------------- unlock and boot ---------------- */
-function showLock(msg){shelfCache=null;$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Roamkin</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
+function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Roamkin</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}

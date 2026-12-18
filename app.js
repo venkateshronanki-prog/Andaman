@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-roamkin-3';
+const CACHE='mt-roamkin-2';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -1278,7 +1278,7 @@ function initTravel(){
  if(IS_AN||!window.TripArt)return
  if(realAfter()){if(ST.syn.meta.travel)applyPlans();return}
  modern=true
- document.documentElement.dataset.planner="1";window.fitApp?.();Studio.apply()
+ document.documentElement.dataset.planner="1";Studio.apply()
  worldIndex=TripArt.world(TID,D.meta)
  const root=document.documentElement
  root.style.setProperty('--paper',['#f9d5b6','#ffe1a6','#dedcff','#cde9f8','#e2ebbc'][worldIndex])

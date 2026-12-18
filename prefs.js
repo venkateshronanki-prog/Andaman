@@ -24,7 +24,7 @@ window.MTP={UI:UI,A11Y:A11Y,get:g,set:function(k,v){s(k,v);apply()},cur:cur,appl
    Stretch the page to the real screen height (the trip page has its own copy of this with a manual adjuster). */
 if(!window.fitApp){window.fitApp=function(){try{var r=document.documentElement,sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
  var lf=g('an_lift','');if(lf)r.style.setProperty('--lift',lf+'px');
- var fit=g('an_fit','fill');if(fit==='fill'&&(r.dataset.page==='home'||r.hasAttribute('data-planner')))fit='0';if(fit==='')fit='fill';var ex=fit==='fill'?-1:parseInt(fit,10);
+ var fit=g('an_fit','fill');if(fit==='')fit='fill';var ex=fit==='fill'?-1:parseInt(fit,10);
  if(!sa||!(ex>0||ex===-1)){r.classList.remove('sa');return}
  var H;if(ex===-1){var tall=Math.max(screen.width,screen.height),short=Math.min(screen.width,screen.height);H=window.innerHeight>=window.innerWidth?tall:short}else H=window.innerHeight+ex;
  if(H>window.innerHeight&&H<window.innerHeight+160){r.classList.add('sa');r.style.setProperty('--vh',H+'px')}else r.classList.remove('sa')}catch(e){}};

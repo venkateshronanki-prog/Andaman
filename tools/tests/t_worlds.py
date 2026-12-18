@@ -58,22 +58,6 @@ with sync_playwright() as p:
             assert abs(dock.bounding_box()['y']-y)<1
             assert dock.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
     a.evaluate("MTP.set('an_fs','m');MTP.set('mt_rm','0')")
-    # A warm tab switch should retain the artwork, not regenerate the shelf.
-    a.evaluate("window.firstPoster=document.querySelector('.lead')")
-    a.click('#mnav [data-tab=kit]')
-    a.click('#mnav [data-tab=trips]')
-    assert a.evaluate("window.firstPoster===document.querySelector('.lead')")
-    a.evaluate("document.documentElement.style.cssText+=';--sat:47px;--sab:34px'")
-    for width,height in [(320,568),(390,844),(430,932)]:
-        a.set_viewport_size(dict(width=width,height=height))
-        a.wait_for_timeout(100)
-        assert a.evaluate("document.querySelector('.lead').getBoundingClientRect().bottom<=mnav.getBoundingClientRect().top")
-        a.click('.mgear')
-        a.wait_for_timeout(450)
-        assert a.evaluate('''()=>{const r=document.querySelector('.studio').getBoundingClientRect()
-            return r.top>=46 && r.bottom<=innerHeight-33}''')
-        a.click('.mdone')
-        a.wait_for_timeout(150)
     a.set_viewport_size(dict(width=390,height=844))
     a.locator('.travelPoster').click()
     a.wait_for_selector('.play3')
