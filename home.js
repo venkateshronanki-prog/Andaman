@@ -11,7 +11,7 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-roamkin-2';
+const CACHE='mt-roamkin-4';
 const BUILD='Roamkin · build 19 Dec 2026 G';
 
 /* ---------------- dates (device local) ---------------- */

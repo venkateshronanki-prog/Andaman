@@ -246,3 +246,68 @@ html[data-planner] #nav button span{white-space:nowrap;max-width:100%;overflow:h
 }
 html[data-page=home]:not([data-nolbl]) #mnav button[aria-selected] span,
 html[data-planner]:not([data-nolbl]) #nav button[aria-selected] span{opacity:1}
+
+/* End the scrolling area above the dock, including the optional user lift. */
+@media(max-width:899px){
+ html[data-page=home] #mpane{
+  --dock:calc(var(--navh) + var(--sab) + var(--lift,0px));
+  --usable:calc(100dvh - var(--sat) - var(--dock));
+  bottom:var(--dock);padding-bottom:16px;scroll-padding-block:12px
+ }
+}
+/* Preserve the vertical stack and illustrated posters. Budget the first two
+   cards together, allowing larger type and longer names to grow naturally. */
+@media(max-width:740px) and (orientation:portrait){
+ #mpane .brandLine{margin:0;padding:0 0 8px}
+ #mpane .calTitle{margin:10px 0}
+ #mpane .collection>.calMore{margin:12px 0}
+ #mpane .collection:has(.calGrid){--tile:clamp(125px,20dvh,220px)}
+ #mpane #mcards .collection:has(.calGrid) .lead{
+  min-height:clamp(235px,calc(var(--usable) - var(--tile) - 186px),460px);
+  margin-bottom:0
+ }
+ #mpane #mcards .collection .mini{min-height:var(--tile)}
+}
+@media(max-width:740px) and (max-height:720px) and (orientation:portrait){
+ #mpane .calTitle{margin:5px 0}
+ #mpane .collection>.calMore{font-size:17px;margin:8px 0}
+ #mpane .collection:has(.calGrid){--tile:clamp(88px,calc(var(--usable) * .21),136px)}
+ #mpane #mcards .collection:has(.calGrid) .lead{
+  min-height:max(172px,calc(var(--usable) - var(--tile) - 162px));padding:14px;gap:4px
+ }
+ #mpane #mcards .lead strong{font-size:clamp(34px,12vw,52px)}
+ #mpane .lead b{margin-top:3px;padding:10px 17px}
+ #mpane #mcards .collection .mini{padding:12px;gap:3px}
+ #mpane #mcards .mini strong{font-size:30px}
+ #mpane .mini small{font-size:12px}
+ #mpane .mini i{width:30px;height:30px;top:10px;right:10px}
+}
+@media(min-width:741px) and (max-width:899px) and (orientation:portrait){
+ #mpane #mcards .lead{height:clamp(295px,31dvh,375px)}
+ #mpane #mcards .mini{min-height:clamp(145px,16dvh,220px)}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #mpane .brandLine,#mpane .calTitle{margin:0;padding-block:1px}
+ #mpane #mcards .lead{height:auto;min-height:max(150px,calc(var(--usable) - 123px));padding:12px;gap:4px}
+ #mpane #mcards .lead strong{font-size:36px}
+ #mpane .lead b{margin-top:2px;padding:9px 15px}
+}
+/* Keep the original sheet anchored and scroll only its contents. */
+html:is([data-page=home],[data-planner]) body :is(.mov,.ov):has(>.studio){
+ position:fixed;inset:0;height:100dvh;
+ padding:max(8px,var(--sat)) env(safe-area-inset-right) 0 env(safe-area-inset-left)
+}
+body .studio:is(.msheet,.sheet){max-height:min(100%,840px);overflow:hidden}
+body .studio :is(.mshh,.shh){flex:none}
+body .studio :is(.msb,.shb){min-height:0;overflow-y:auto;padding-bottom:calc(var(--sab) + 14px);scroll-padding-bottom:calc(var(--sab) + 14px)}
+@media(max-height:780px){
+ .studio .prefIndex button{padding-block:7px}
+ .studio .prefHero{min-height:76px;padding-block:9px}
+ .studio .fastTools button{padding-block:7px}
+}
+@media(max-width:740px) and (orientation:portrait){
+ #mpane .collection .calGrid{row-gap:24px}
+}
+/* Keep the bottom edge stationary throughout the opening animation. */
+body .studio:is(.msheet,.sheet){transform-origin:50% 100%;animation-name:settingsReveal}
+@keyframes settingsReveal{from{transform:scale(.985);opacity:.75}to{transform:none;opacity:1}}
