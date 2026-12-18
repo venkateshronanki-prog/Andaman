@@ -1,4 +1,4 @@
-/* My Trips home: trip shelf, passport, family and documents, kit. Works offline; family data is end-to-end encrypted and shared through Firestore. */
+/* Roamkin home: trip shelf, passport, family and documents, kit. Works offline; family data is end-to-end encrypted and shared through Firestore. */
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-studio-4';
-const BUILD='My Trips · build 19 Dec 2026 G';
+const CACHE='mt-roamkin-1';
+const BUILD='Roamkin · build 19 Dec 2026 G';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -251,7 +251,10 @@ function mapSvg(){const pts=[],lines=[];TRIPS.filter(t=>!t.sample).forEach((t,ti
 /* ---------------- UI ---------------- */
 let TAB='trips';
 const NAV=[['trips','Trips','<path d="M4 9h16v10a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M9 9V6a3 3 0 016 0v3"/>'],['pass','Passport','<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/>'],['family','Family','<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0112 0M14 20a4.5 4.5 0 017-3.7"/>'],['kit','Kit','<path d="M9 4h6l1 3H8z"/><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 12h6"/>']];
-function drawNav(){$('mnav').innerHTML=NAV.map(([k,l,ic])=>`<button data-tab="${k}" aria-selected="${TAB===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('')}
+function drawNav(){
+ const buttons=$('mnav').querySelectorAll('[data-tab]')
+ if(buttons.length===NAV.length){buttons.forEach(b=>b.setAttribute('aria-selected',String(TAB===b.dataset.tab)));return}
+ $('mnav').innerHTML=NAV.map(([k,l,ic])=>`<button data-tab="${k}" aria-selected="${TAB===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('')}
 function toast(m){const t=$('mtoast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2800)}
 function syncDot(){const e=$('msync');if(!e)return;const n=OB.length;e.className='msync '+(SY.denied?'bad':!navigator.onLine||!SY.live?'off':n?'wait':'ok');e.title=SY.denied?'Sharing is blocked':!navigator.onLine?'Offline, saved on this phone':n?n+' change'+(n>1?'s':'')+' waiting':'Shared with your partner'}
 function sheet(h,cls){let t='';const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(h);if(m){t=m[1];h=h.slice(m[0].length)}
@@ -259,7 +262,8 @@ function sheet(h,cls){let t='';const m=/^\s*<h2>([\s\S]*?)<\/h2>/.exec(h);if(m){
 function close(){Studio.dismiss();$('mlayer').innerHTML=''}
 function render(keep){const p=$('mpane');const top=p.scrollTop;drawNav();try{({trips:vTrips,pass:vPass,family:vFamily,kit:vKit})[TAB]()}catch(e){p.innerHTML='<div class="mcard">Something went wrong drawing this page. Pull down or reopen the app.</div>';try{console.warn(e)}catch(x){}}if(keep)p.scrollTop=top;else p.scrollTop=0;syncDot();lsSet('mt_tab',TAB)}
 let softT=0;function soft(){if($('mlayer').childElementCount)return;cancelAnimationFrame(softT);softT=requestAnimationFrame(()=>render(true))}
-const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="mhi">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}<button class="mgear" data-a="settings" aria-label="Settings"><span class="msync" id="msync"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div></header>`;
+const settingsKey=()=>`<button class="mgear" data-a="settings" aria-label="Settings"><span class="msync" id="msync"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>`
+const head=(eyebrow,title,right)=>`<header class="mhead"><div><div class="mhi">${eyebrow}</div><h1>${title}</h1></div><div class="mhr">${right||''}${settingsKey()}</div></header>`;
 function avatars(){const P=F.fam.people.slice(0,4);return P.length?`<div class="mav" aria-hidden="true">${P.map((p,i)=>`<i style="--h:${(i*67+12)%360}">${esc((p.name||'?').replace(/[^\p{L}\p{N}]/gu,'').slice(0,1).toUpperCase()||'•')}</i>`).join('')}</div>`:''}
 function photos(t){const c=t.local.collage;if(c.length>=3)return `<div class="mph n3">${c.slice(0,3).map(p=>`<img src="${p.src}" alt="" loading="lazy">`).join('')}</div>`;if(c.length)return `<div class="mph"><img src="${c[0].src}" alt="" loading="lazy"></div>`;return `<div class="mph"><div class="mart">${(window.SCENES||{})[t.scene]||(window.SCENES||{}).sunset||''}</div></div>`}
 function openUrl(t,d){return 'trip.html?t='+encodeURIComponent(t.id)+(Number.isInteger(d)?'&d='+d:'')}
@@ -322,23 +326,23 @@ function firstName(){const a=F.fam.people.find(p=>p&&p.role==='adult'&&p.name);r
 function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHours(),ui=(window.MTP&&window.MTP.cur().ui)||'journal';
  const greet=nm?(hr<12?'Good morning, ':hr<17?'Good afternoon, ':'Good evening, ')+nm:'Welcome back';
  const dl=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- let h=ui==='journal'?head(esc(dl),'My Trips',avatars())+`<p class="mdek">${esc(greet)}. Every trip we have taken and the ones to come.</p>`
+ let h=ui==='journal'?head(esc(dl),'Roamkin',avatars())+`<p class="mdek">${esc(greet)}. Every trip we have taken and the ones to come.</p>`
   :ui==='pastel'?head(esc(greet)+' 👋','Where to next?',avatars())
-  :ui==='glass'?head(esc(greet),'My Trips',avatars())
-  :head(esc(greet),'My Trips',avatars());
+  :ui==='glass'?head(esc(greet),'Roamkin',avatars())
+  :head(esc(greet),'Roamkin',avatars());
  const posters=TRIPS.some(t=>t.status!=='done'&&t.id!=='andaman'&&!t.sample)
- if(posters)h=`<div class="brandLine"><strong><i>✈</i>My Trips</strong>${SHELF.length?'<button data-weekend="1">Weekends</button>':''}<button data-find="1" aria-expanded="${!!TQ||TF!=='all'}">Find trips</button><button class="mgear" data-a="settings" aria-label="Settings"><span id="msync" class="msync"></span>⚙</button></div><div id="findTrips" ${TQ||TF!=='all'?'':'hidden'}>`
- if(!posters&&installNeeded())h+=`<div class="mcard"><b>Add My Trips to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
+ if(posters)h=`<div class="brandLine"><strong><img src="icon-192.png" alt="">Roamkin</strong><button class="kidsKey" data-a="kids">✦ Kids Mode</button><button data-find="1" aria-label="Find trips" aria-expanded="${!!TQ||TF!=='all'}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg></button>${settingsKey()}</div><div id="findTrips" ${TQ||TF!=='all'?'':'hidden'}>`
+ if(!posters&&installNeeded())h+=`<div class="mcard"><b>Add Roamkin to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
  h+=`<label class="msearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="mq" type="search" placeholder="Search trips, places, days" value="${esc(TQ)}" autocomplete="off" aria-label="Search trips"></label>`;
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
- if(posters)h+='</div>'
+ if(posters)h+=(SHELF.length?'<button class="mlink" data-weekend="1">Browse weekends →</button>':'')+'</div>'
  h+=`<div id="mcards" class="mcar"></div>`;
  const past=P.trips>0,upcoming=TRIPS.filter(t=>!t.sample&&t.status!=='done')
  const metrics=past?[[P.trips,'Trips'],[P.days,'Days away'],[P.photos,'Photos'],[P.km.toLocaleString(),'km travelled']]:[[upcoming.length,'Trips'],[upcoming.reduce((n,t)=>n+t.days.length,0),'Days planned'],[upcoming.reduce((n,t)=>n+t.local.photos,0),'Photos'],[new Set(upcoming.flatMap(t=>Object.values(t.places||{}).map(p=>p.n))).size,'Places']]
  h+=`<section class="travelTotals"><div class="statTitle"><h2>${past?'Travel highlights':'On the horizon'}</h2><button data-tab="pass">Passport →</button></div><div class="metrics">${metrics.map(([v,l],i)=>`<div><i>${Studio.icon(['flight','calendar','photo','route'][i])}</i><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`
  if(SHELF.length)h+=shelfHtml();
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
- h+=`<section class="journeyInvite"><div><small>NEXT ADVENTURE</small><h2>Where to next?</h2><p>Bring your itinerary into My Trips.</p><button data-a="import">＋ Import a trip file</button></div><aside aria-hidden="true">${TripArt.art(3)}</aside></section>`
+ h+=`<section class="journeyInvite"><div><small>NEXT ADVENTURE</small><h2>Where to next?</h2><p>Bring your itinerary into Roamkin.</p><button data-a="import">＋ Import a trip file</button></div><aside aria-hidden="true">${TripArt.art(3)}</aside></section>`
  if(installNeeded())h+=`<div class="installTip">${Studio.icon('screen')}<span>For offline access, tap Share → Add to Home Screen.</span><button data-a="hint" aria-label="Dismiss">×</button></div>`
  $('mpane').innerHTML=h;drawCards()}
 
@@ -368,7 +372,7 @@ function packPct(t){try{const st=t.local.state;if(!st||!t.def)return 0;const ess
 function installNeeded(){try{const sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);return !sa&&lsGet('mt_nohint','')!=='1'}catch(e){return false}}
 function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4).join(' · ');
  let h=head('Every trip, all together','Passport');
- h+=`<section class="mbook"><div class="mbk1"><small>Family travel passport</small><b>MY TRIPS</b><span>${esc(names||'Our family')}</span></div><div class="mbk2">${[[P.trips,'trips'],[P.days,'days away'],[Object.keys(P.places).length,'places'],[P.km.toLocaleString('en-IN'),'km travelled'],[P.flights,'flights'],[P.ferries,'ferries'],[P.nights,'nights away'],[P.photos,'photos']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`;
+ h+=`<section class="mbook"><div class="mbk1"><small>Family travel passport</small><b>ROAMKIN</b><span>${esc(names||'Our family')}</span></div><div class="mbk2">${[[P.trips,'trips'],[P.days,'days away'],[Object.keys(P.places).length,'places'],[P.km.toLocaleString('en-IN'),'km travelled'],[P.flights,'flights'],[P.ferries,'ferries'],[P.nights,'nights away'],[P.photos,'photos']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`;
  const m=mapSvg();if(m)h+=`<div class="msec"><h2>Where we have been</h2><span>${P.states.size} state${P.states.size===1?'':'s'} and territories</span></div><div class="mcard mmapc">${m}<p class="mnote">Straight-line distance between the places on each trip, so real road and air distance is a bit more.</p></div>`;
  h+=`<div class="msec"><h2>Stamps</h2></div><div class="mstamps">${TRIPS.filter(t=>!t.sample).map((t,i)=>`<a class="mst ${t.status}" href="${openUrl(t)}" style="--r:${[-8,6,-3,9,-6][i%5]}deg"><small>${esc(MON[isoP(t.start).mo].toUpperCase())} ${isoP(t.start).y}</small><b>${esc(t.short)}</b><span>${t.status==='done'?'VISITED':t.status==='live'?'NOW':'SOON'}</span></a>`).join('')}</div>`;
  h+=`<div class="msec"><h2>Badges</h2><span>${P.badges.filter(b=>b.ok).length} of ${P.badges.length}</span></div><div class="mbadges">${P.badges.map(b=>`<div class="mbg${b.ok?' ok':''}"><i>${b.e}</i><b>${esc(b.n)}</b><small>${esc(b.why)}</small></div>`).join('')}</div>`;
@@ -379,12 +383,17 @@ function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4)
 const ROLES=[['adult','Adult'],['child','Child'],['baby','Baby'],['senior','Senior']];
 function pDesc(p){
  if(p.dob){const a=ageOn(p.dob);if(a===0||p.role==='baby'){const m=monthsOn(p.dob);return m!=null?m+' month'+(m===1?'':'s')+' old':''}return a!=null?a+' years old':''}return (ROLES.find(r=>r[0]===p.role)||['','Adult'])[1]}
-function vFamily(){let h=head('People and papers','Family');
- h+=`<div class="mpeople">${F.fam.people.map((p,i)=>`<button class="mperson" data-a="person" data-i="${i}"><i style="--h:${(i*67+12)%360}">${esc((p.name||'?').slice(0,1).toUpperCase())}</i><b>${esc(p.name)}</b><small>${esc(pDesc(p))}</small></button>`).join('')}<button class="mperson add" data-a="person" data-i="-1"><i>+</i><b>Add someone</b><small>Family or friends</small></button></div>`;
- if(F.fam.seeded&&!F.fam.edited)h+=`<p class="mnote">Names come from the Andaman trip. Tap a person to add dates of birth.</p>`;
+function kidsMenu(){
+ const trips=TRIPS.filter(t=>!t.sample&&t.status!=='done'&&t.id!=='andaman')
+ sheet(`<h2>Kids Mode</h2><p class="mnote">${trips.length?'Pick a trip to play its 3D adventure.':'Games appear here when you have an upcoming trip.'}</p><div class="gameShelf">${trips.map(t=>`<a class="scenic" href="${esc(openUrl(t))}&amp;kids=1">${TripArt.art(TripArt.world(t.id,t.def?.meta))}<b>${esc(t.title)}</b><span>Play ▶︎</span></a>`).join('')}</div>`)
+}
+function vFamily(){let h=head('','Family')
+ h+=`<button class="scenic" data-a="kids">${TripArt.art(2)}<b>Kids Mode<small>Explore your trips in 3D</small></b><span>Play ▶︎</span></button>
+ <div class="msec"><h2>Travellers</h2><button class="mlink" data-a="person" data-i="-1">＋ Add</button></div>
+ <div class="mpeople roster">${F.fam.people.map((p,i)=>`<button class="mperson" data-a="person" data-i="${i}"><i style="--h:${(i*68+17)%360}">${esc((p.name||'?').slice(0,1).toUpperCase())}</i><b>${esc(p.name)}</b><small>${esc(pDesc(p))}</small>${Studio.icon('next')}</button>`).join('')}</div>`
  const alerts=docAlerts();if(alerts.length)h+=`<div class="mcard malert">${alerts.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`;
  const ids=Object.keys(F.vault.docs).filter(k=>!F.vault.docs[k].del).sort((a,b)=>(F.vault.docs[a].name||'').localeCompare(F.vault.docs[b].name||''));
- h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',d.from?'from '+d.from:'',has?'':d.local?'only on the other phone (too big to share)':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Add Aadhaar, passports, insurance and vaccination records once. They open offline and show up inside every trip.</p>'}<div class="mrow" style="margin-top:8px"><button class="mbtn" data-a="vadd">+ Add a document</button><button class="mbtn ghost" data-a="anvault">From Andaman trip</button></div></div>`;
+ h+=`<div class="msec"><h2>Documents vault</h2><span>${ids.length}</span></div><div class="mcard mvault">${ids.length?ids.map(id=>{const d=F.vault.docs[id],has=!!VPH[id];return `<button class="mdoc" data-a="vdoc" data-id="${esc(id)}"><i>${d.pdf?'PDF':'IMG'}</i><span><b>${esc(d.name||'Document')}</b><small>${esc([d.owner,d.exp?'expires '+fmtD(d.exp):'',d.from?'from '+d.from:'',has?'':d.local?'only on the other phone (too big to share)':'not on this phone yet'].filter(Boolean).join(' · '))}</small></span></button>`}).join(''):'<p class="mnote" style="margin:0 0 8px">Keep IDs, insurance and health records available offline across trips.</p>'}<div class="mrow" style="margin-top:8px"><button class="mbtn" data-a="vadd">＋ Add document</button><button class="mbtn ghost" data-a="anvault">From Andaman</button></div></div>`;
  h+=`<p class="mnote">Everything here is encrypted with your passphrase and shared only with your partner’s phone.</p>`;
  $('mpane').innerHTML=h}
 function docAlerts(){const out=[],t=todayIso(),next=TRIPS.filter(x=>x.status==='upcoming'&&!x.sample).sort((a,b)=>a.start<b.start?-1:1)[0];
@@ -393,9 +402,22 @@ function docAlerts(){const out=[],t=todayIso(),next=TRIPS.filter(x=>x.status==='
   else if(next&&dnum(d.exp)<dnum(next.end)+183)out.push(['warn',(d.name||'A document')+' expires within 6 months of '+next.short,'Expires '+fmtD(d.exp)+'. Many countries need 6 months of passport validity.']);
   else if(left<120)out.push(['warn',(d.name||'A document')+' expires soon','Expires '+fmtD(d.exp)])}
  return out}
-function vKit(){let h=head('Reusable lists and tools','Kit');
- h+=`<div class="msec"><h2>Packing lists</h2><span>${F.kit.templates.length}</span></div><div class="mkit">${F.kit.templates.map((t,i)=>`<button class="mkt" data-a="tpl" data-i="${i}"><b>${esc(t.name)}</b><small>${t.items.length} items</small><span>${esc(t.items.slice(0,3).join(' · '))}${t.items.length>3?' …':''}</span></button>`).join('')}<button class="mkt add" data-a="tpl" data-i="-1"><b>+ New list</b><small>Start from scratch</small></button></div>
- <p class="mnote">Inside any new trip, open Lists and tap “Add a packing list from your Kit”. Changes here are shared with your partner.</p>`;
+function kitMark(name){
+ const [h,path]=[
+ [/document|money|passport/i,36,'M5 3h14v18H5z M9 16h6 M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0'],
+ [/health|medical/i,352,'M3 6h18v15H3z M9 6V3h6v3 M12 10v7 M8.5 13.5h7'],
+ [/beach|island/i,184,'M3 11a9 8 0 0 1 18 0z M12 11v7q0 5-4 2 M8 11q1-7 4-8 3 1 4 8'],
+ [/kids|child/i,274,'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
+ [/tech|elec|charg/i,212,'M14 2L4 14h7l-1 8 10-12h-7z'],
+ [/cloth|wear/i,320,'M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z'],
+ [/./,146,'M3 7h18v14H3z M9 7V3h6v4 M7 7v14 M17 7v14']
+ ].find(([re])=>re.test(name||'List')).slice(1)
+ return `<i style="--h:${h}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg></i>`
+}
+function vKit(){let h=head('','Travel kit')
+ h+=`<button class="scenic" data-a="tpl" data-i="-1">${TripArt.art(0)}<b>Packing lists<small>${F.kit.templates.length} reusable lists</small></b><span>＋ New</span></button>
+ <div class="mkit roster">${F.kit.templates.map((t,i)=>`<button class="mkt" data-a="tpl" data-i="${i}">${kitMark(t.name)}<b>${esc(t.name)}</b><small>${t.items.length} items</small>${Studio.icon('next')}</button>`).join('')}</div>
+ <p class="mnote">Open Lists in a trip to use a packing list.</p>`;
  h+=`<div class="msec"><h2>Currency helper</h2></div><div class="mcard mcur"><div class="mcr"><input class="min" id="cxa" type="number" inputmode="decimal" value="100" aria-label="Amount"><select class="min" id="cxc" aria-label="Currency">${['USD','EUR','GBP','AED','SGD','THB','MYR','LKR','NPR','JPY','AUD'].map(c=>`<option${c===lsGet('mt_cxc','USD')?' selected':''}>${c}</option>`).join('')}</select></div><b id="cxo">${cxOut()}</b><small id="cxs">${cxStamp()}</small></div>`;
  $('mpane').innerHTML=h;rates()}
 function curRates(){try{return JSON.parse(lsGet('mt_rates','null'))}catch(e){return null}}
@@ -475,7 +497,7 @@ function a11yHtml(){const P=window.MTP;if(!P)return'';const fs=P.get('an_fs','m'
  <div class="mcard" style="padding:4px 14px">${P.A11Y.map(([k,a,l])=>`<label class="mswr"><span><b>${esc(l)}</b><small>${esc(notes[k]||'')}</small></span><input type="checkbox" data-a11y="${k}" ${P.get(k,'0')==='1'?'checked':''}></label>`).join('')}</div>
  <p class="mnote" style="margin:0">These apply to this phone only, on the home screen and inside every trip.</p></div>`}
 function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
- <div class="prefHub"><div class="prefHero">${TripArt.art(0)}<div><small>MY TRIPS</small><b>${esc(MTP.UI[MTP.cur().ui].name)}</b><span>${esc(MTP.UI[MTP.cur().ui].themes[MTP.cur().eff])} · ${esc(document.documentElement.dataset.layout)}</span></div></div></div>
+ <div class="prefHub"><div class="prefHero">${TripArt.art(0)}<div><small>ROAMKIN</small><b>${esc(MTP.UI[MTP.cur().ui].name)}</b><span>${esc(MTP.UI[MTP.cur().ui].themes[MTP.cur().eff])} · ${esc(document.documentElement.dataset.layout)}</span></div></div></div>
  <section data-panel="look" data-label="Appearance" data-note="Looks, themes and trip colours">${lookHtml()}</section>
  <section data-panel="sliders" data-label="Layout & style" data-note="Posters, type, spacing and motion">${Studio.choices()}</section>
  <section data-panel="type" data-label="Accessibility" data-note="Text size, contrast and controls">${a11yHtml()}</section>
@@ -487,7 +509,14 @@ function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
  </section><section data-panel="lock" data-label="Privacy" data-note="Lock this device"><p>Locking removes the saved passphrase from this device. You’ll need it to reopen your trips.</p><button class="mbtn plain" data-a="lock">Lock app</button></section>`);
  Studio.setup(document.querySelector('.msheet .msb'),close,section);
  storeInfo()}
-function refreshSheetLook(){const s=document.querySelector('.msheet .msb');if(!s)return;const t=s.scrollTop;settingsSheet(s.dataset.section);const n=document.querySelector('.msheet .msb');if(n)n.scrollTop=t}
+function refreshSheetLook(){
+ const panel=document.querySelector('.msheet [data-panel="look"]')
+ if(!panel)return
+ const active=document.activeElement,buttons=[...panel.querySelectorAll('button')]
+ const index=buttons.indexOf(active)
+ panel.innerHTML=lookHtml()
+ if(index>=0)panel.querySelectorAll('button')[index]?.focus({preventScroll:true})
+}
 async function storeInfo(){try{const e=$('mstore');if(!e)return;let t='';if(navigator.storage&&navigator.storage.estimate){const s=await navigator.storage.estimate();t=Math.round((s.usage||0)/1048576)+' MB used'+(s.quota?' of about '+Math.round(s.quota/1048576/1024*10)/10+' GB available':'')}
  let pers='';try{if(navigator.storage&&navigator.storage.persisted)pers=(await navigator.storage.persisted())?' · protected from automatic clean-up':''}catch(x){}
  e.textContent=(t||'Not available on this browser')+pers}catch(x){}}
@@ -504,7 +533,8 @@ async function reloadLatest(){if(!navigator.onLine){toast('You are offline. Ever
 document.addEventListener('click',async e=>{try{
  if(e.target.id==='mov'){close();return}
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
- if(b.dataset.tab){Studio.navigate(b.dataset.tab);TAB=b.dataset.tab;render();return}
+ if(a==="kids"){kidsMenu();return}
+ if(b.dataset.tab){if(TAB===b.dataset.tab)return;Studio.navigate(b.dataset.tab);TAB=b.dataset.tab;render();return}
  if(b.dataset.fs){window.MTP.set('an_fs',b.dataset.fs);document.querySelectorAll('.mfs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render(true);return}
  if(b.dataset.ui){window.MTP.set('mt_ui',b.dataset.ui);render(true);refreshSheetLook();return}
  if(b.dataset.th){window.MTP.set('mt_th_'+window.MTP.cur().ui,b.dataset.th);render(true);refreshSheetLook();return}
@@ -549,14 +579,14 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 
 /* ---------------- unlock and boot ---------------- */
-function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><div class="mlogo">✦</div><h1>My Trips</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
+function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Roamkin</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
 async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}if(migrateKit()){if(F.kit.at)await change('kit');else await saveLocal('kit')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
- await buildTrips(false);render();Studio.bindTabs('trips',()=>TAB,v=>{TAB=v;render()});if(location.hash==='#settings'){history.replaceState(null,'',location.pathname+location.search);settingsSheet()}refreshTrips();pull().finally(()=>anImport());flush();
+ await buildTrips(false);const link=location.hash.slice(1);if(['family','kit','kids'].includes(link)){TAB=link==='kids'?'trips':link;history.replaceState(null,'',location.pathname+location.search)}render();if(link==='kids')kidsMenu();Studio.bindTabs('trips',()=>TAB,v=>{TAB=v;render()});if(location.hash==='#settings'){history.replaceState(null,'',location.pathname+location.search);settingsSheet()}refreshTrips();pull().finally(()=>anImport());flush();
  // first time on a live or just-finished trip day: offer the trip directly
  try{if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}

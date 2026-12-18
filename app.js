@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-studio-4';
+const CACHE='mt-roamkin-1';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -254,10 +254,16 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
 const stat=()=>`<div class="stat" id="stat"></div>`;
 function goHome(){if(modern&&history.state?.secondary){if(document.referrer&&new URL(document.referrer).origin===location.origin&&/\/(index\.html)?$/.test(new URL(document.referrer).pathname))history.go(-2);else location.replace('index.html');return}try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
 window.goHome=goHome;
-const back=()=>`${modern?'<div class="tripTools">':''}<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>${modern?'<button type="button" data-a="settings" aria-label="Settings"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Settings</button></div>':''}`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
+const back=()=>`${modern?'<div class="tripTools">':''}<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>${modern?'<button class="kidsKey" data-a="play3">✦ Kids Mode</button><button type="button" data-a="settings" aria-label="Settings"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Settings</button></div>':''}`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
 
 /* ================= views ================= */
-function drawNav(){$('nav').innerHTML=tabsNow().map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
+function drawNav(){
+ const tabs=tabsNow(),buttons=$('nav').querySelectorAll('[data-t]')
+ if(modern&&buttons.length===tabs.length&&tabs.every(([k,l],i)=>buttons[i].dataset.t===k&&buttons[i].getAttribute('aria-label')===l)){
+  buttons.forEach(b=>b.setAttribute('aria-selected',String(tab===b.dataset.t)))
+  return
+ }
+ $('nav').innerHTML=tabs.map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
 function thumb(it){const ph=getPh(it.id),k=kindOf(it.x);
  return `<button class="th" data-ph="${esc(it.id)}" data-q="${esc(it.x.slice(0,60))}" aria-label="${ph?'Change photo':'Add photo'}">${ph?`<img src="${ph}" alt="">`:`<svg viewBox="0 0 96 96" width="52" height="52" aria-hidden="true"><use href="#k-${k}"/></svg>`}<i>${ph?'✎':'+'}</i></button>`}
 function installBanner(){let standalone=false;try{standalone=!!(window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))}catch(e){}if(standalone||ST.ui.nohint)return'';
@@ -819,7 +825,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='My Trips · build 19 Dec 2026 G';
+const BUILD='Roamkin · build 19 Dec 2026 G';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
@@ -1045,7 +1051,7 @@ function kitLists(){try{if(IS_AN)return'';const L=Array.isArray(ST.syn.meta.list
  if(!RO)h+=`<button class="btn ghost" data-a="kitadd" style="width:100%;margin:0 0 12px">+ Add a packing list from your Kit</button>`;return h}catch(e){return''}}
 async function kitSheet(){let T=[];try{const s=await idbRead('mytrips','kv','kit');if(typeof s==='string'){const o=await unseal(s);if(o&&Array.isArray(o.templates))T=o.templates}}catch(e){}
  const have=new Set((ST.syn.meta.lists||[]).map(l=>l.src));
- openLayer(`<h2>Add a packing list</h2><p class="route" style="margin:0">Lists come from the Kit in My Trips. The copy here is shared with your partner, and ticks are kept for this trip only.</p>${T.length?T.map(t=>`<button class="drow" data-a="kitgo" data-id="${esc(t.id)}"${have.has(t.id)?' disabled':''}><span>${esc(t.name)}</span><small>${(t.items||[]).length} items${have.has(t.id)?' · added':''}</small></button>`).join(''):'<p class="route">Your Kit is empty. Open My Trips, then Kit, to make lists.</p>'}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`);
+ openLayer(`<h2>Add a packing list</h2><p class="route" style="margin:0">Lists come from the Kit in Roamkin. The copy here is shared with your partner, and ticks are kept for this trip only.</p>${T.length?T.map(t=>`<button class="drow" data-a="kitgo" data-id="${esc(t.id)}"${have.has(t.id)?' disabled':''}><span>${esc(t.name)}</span><small>${(t.items||[]).length} items${have.has(t.id)?' · added':''}</small></button>`).join(''):'<p class="route">Your Kit is empty. Open My Trips, then Kit, to make lists.</p>'}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`);
  kitSheet.T=T}
 function kitAdd(id){const t=(kitSheet.T||[]).find(x=>x.id===id);if(!t)return;const L=(Array.isArray(ST.syn.meta.lists)?ST.syn.meta.lists:[]).slice();
  L.push({id:'l'+Date.now().toString(36),src:t.id,name:String(t.name||'List').slice(0,60),items:(t.items||[]).map(x=>String(x).slice(0,120)).slice(0,80)});
@@ -1125,7 +1131,7 @@ document.addEventListener('click',e=>{
  }
  if(RO&&(b.dataset.k||b.dataset.edit||b.dataset.del||(b.dataset.c&&b.type==='checkbox')||['add','save','del','reset','undo','choose','rmph','addud','udren','udrenamego','udel','phchange','pvon','kitadd','kitgo','kitrm'].includes(a))){e.preventDefault();toast('This trip is saved as memories. Turn on Edit in Settings to change it.');return}
  if(b.dataset.ph&&RO){if(getPh(b.dataset.ph))photoView(b.dataset.ph,'',b.dataset.q||'Photo');return}
- if(b.dataset.t){if(modern)Studio.navigate(b.dataset.t);tab=b.dataset.t;enter();render('saved');return}
+ if(b.dataset.t){if(modern&&tab===b.dataset.t)return;if(modern)Studio.navigate(b.dataset.t);tab=b.dataset.t;if(!modern)enter();render('saved');return}
  if(b.dataset.d){sel=+b.dataset.d;enter();render('keep');return}
  if(b.dataset.pal){setPal(b.dataset.pal);return}
  if(b.dataset.sg){goSearch(b.dataset.sg);return}
@@ -1223,7 +1229,7 @@ async function boot(){
  const k=await getKey();
  if(!k){location.replace('index.html');return}
  try{await setKey(unb64(k))}catch(e){location.replace('index.html');return}
- try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from My Trips.');return}
+ try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from Roamkin.');return}
  try{const saved=await IDB.get('kv','state');ST=saved||blank()}catch(e){ST=blank()}
  heal();
  try{const all=await IDB.all('ph');for(const k2 in all)if(typeof all[k2]==='string')phMem[k2]=all[k2]}catch(e){}
@@ -1240,6 +1246,7 @@ function start(){
  try{const seen=+lsGet(LK('seen'),'0');if(c.live&&!ST.ui.pv&&(!seen||Date.now()-seen>20*60e3)){sel=c.day;tab='today'}}catch(e){}
  if(modern)Studio.bindTabs('today',()=>tab,v=>{tab=v;render('saved')})
  render('saved');loadExtras();locFix();setTimeout(sharpen,4000);
+ if(modern&&QS.get("kids")==="1"){const u=new URL(location.href);u.searchParams.delete("kids");history.replaceState(history.state,"",u);launchGame()}
  if(ST.cf.length)showConflict();
  poll(true);flush()}
 (function(){let x0=0,y0=0,t0=0,ok=false,pull=0;const P=()=>document.getElementById('pane');
@@ -1254,7 +1261,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
  document.addEventListener('touchend',e=>{if(!on||!sh)return;on=false;const dy=e.changedTouches[0].clientY-y0;if(dy>110)closeLayer();else sh.style.transform='';sh=null},{passive:true})})();
 (function(){let L=null;function mk(){if(L)return;L=document.createElement('label');L.className='hapt';L.innerHTML='<input type="checkbox" switch tabindex="-1" aria-hidden="true">';document.body.appendChild(L)}
 window.haptic=function(){try{mk();L.click()}catch(e){}try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}};
-document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,.chip,nav button')&&!e.target.closest('input'))window.haptic()},{passive:true})})();
+document.addEventListener('pointerdown',e=>{if(!modern&&e.target.closest&&e.target.closest('button,.chip,nav button')&&!e.target.closest('input'))window.haptic()},{passive:true})})();
 (function(){let tm=0,on=false,last=null;const chipAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest&&el.closest('.chip')};
 document.addEventListener('touchstart',e=>{const ch=e.target.closest&&e.target.closest('.chips');on=false;clearTimeout(tm);if(!ch||e.touches.length!==1)return;tm=setTimeout(()=>{on=true;last=null;window.haptic&&window.haptic()},320)},{passive:true});
 document.addEventListener('touchmove',e=>{if(!on){clearTimeout(tm);return}if(e.cancelable)e.preventDefault();const t=e.touches[0],c=chipAt(t.clientX,t.clientY);if(c&&c.dataset.d&&c.dataset.d!==last){last=c.dataset.d;sel=+last;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(x===c)));window.haptic&&window.haptic()}},{passive:false});

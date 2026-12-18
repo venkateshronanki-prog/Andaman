@@ -38,7 +38,7 @@ window.Studio=(()=>{
  function motion(){return !MTP.reduceMotion()&&root.dataset.motion!=='off'}
  function animate(el,reverse=false){
   if(!el||!motion()||!el.animate)return
-  el.animate([{opacity:.4,transform:'translateX('+(reverse?-18:18)+'px)'},{opacity:1,transform:'none'}],{duration:root.dataset.motion==='spring'?390:230,easing:root.dataset.motion==='spring'?'cubic-bezier(.18,.84,.24,1.22)':'cubic-bezier(.18,.75,.25,1)'})
+  el.animate([{opacity:.68},{opacity:1}],{duration:190,easing:'ease-out'})
  }
  let current=null,route=null
  function bindTabs(first,get,set){
@@ -90,7 +90,6 @@ window.Studio=(()=>{
    if(b.dataset.option){
     MTP.set('design_'+b.dataset.option,b.dataset.val);apply()
     b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
-    animate(b.parentNode)
    }
   })
  }
@@ -101,7 +100,7 @@ window.Studio=(()=>{
  }
  addEventListener('popstate',e=>{
   if(!current){
-   if(e.state?.prefs){document.querySelector(home?".mgear":".tripTools button")?.click();if(e.state.prefs!=="menu")current?.show(e.state.prefs);return}
+   if(e.state?.prefs){document.querySelector(home?".mgear":".tripTools [data-a=settings]")?.click();if(e.state.prefs!=="menu")current?.show(e.state.prefs);return}
    if(e.state?.page&&route&&e.state.page!==route.get()){
     route.set(e.state.page);animate(document.querySelector(home?'#mpane':'#pane'),true)
    }
@@ -141,8 +140,7 @@ window.Studio=(()=>{
   if(!active())return
   const b=e.target.closest('button,a,summary,input[type=checkbox]')
   if(!b)return
-  if(motion()&&b.animate)b.animate([{scale:1},{scale:.95,offset:.35},{scale:1}],{duration:210})
-  if(b.matches('[data-tab],[data-t],[data-d],[data-step]'))requestAnimationFrame(()=>animate(document.querySelector(b.dataset.step?'.lead':b.dataset.d?'.agenda':home?'#mpane':'#pane')))
+  if(b.matches('[data-d],[data-step]'))requestAnimationFrame(()=>animate(document.querySelector(b.dataset.step?'.lead':b.dataset.d?'.agenda':home?'#mpane':'#pane')))
  },true)
  if(home)apply()
  return {icon,setup,choices,apply,dismiss,bindTabs,navigate,returnTab}
