@@ -250,11 +250,11 @@ function status(){const el=$('stat');if(!el)return;const n=ST.ob.length,c=ST.cf.
  else if(!SYNC.live)h=`<b class="w">Offline</b><span>${n?n+' waiting to send':'Everything saved on this phone'}</span>`;
  else if(n)h=`<b class="w">${n} waiting</b><span>Sending…</span>`;
  else h=`<b>Synced</b><span>Shared with your partner</span>`;
- el.innerHTML=h+`<span class="sbtns${/<button/.test(h)?'':' push'}"><button class="gear" data-a="search" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button class="sos" data-a="sos" aria-label="Emergency card">SOS</button>${cfg()?'<button class="gear" data-a="settings" aria-label="Settings">⚙</button>':''}</span>`}
+ el.innerHTML=h+`<span class="sbtns${/<button/.test(h)?'':' push'}"><button class="gear" data-a="search" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button class="sos" data-a="sos" aria-label="Emergency card">SOS</button>${!modern&&cfg()?'<button class="gear" data-a="settings" aria-label="Settings">⚙</button>':''}</span>`}
 const stat=()=>`<div class="stat" id="stat"></div>`;
 function goHome(){try{const r=document.referrer;if(r&&history.length>1){const u=new URL(r);if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)){history.back();setTimeout(()=>location.replace('index.html'),700);return}}}catch(e){}location.replace('index.html')}
 window.goHome=goHome;
-const back=()=>`<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
+const back=()=>`${modern?'<div class="tripTools">':''}<a class="mtback" href="index.html" data-home="1" aria-label="Back to My Trips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>My Trips</a>${modern?'<button type="button" data-a="settings" aria-label="Settings"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Settings</button></div>':''}`+((!RO&&realAfter())?`<div class="edbar" role="status"><span><b>Editing a completed trip</b><small>Changes are shared with your partner.</small></span><button data-a="editdone">Done editing</button></div>`:'');
 
 /* ================= views ================= */
 function drawNav(){$('nav').innerHTML=tabsNow().map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
@@ -434,26 +434,38 @@ function screenInfo(){try{const p=document.createElement('div');p.style.cssText=
 function curFs(){try{return localStorage.getItem('an_fs')||'m'}catch(e){return'm'}}
 function setFs(n){try{localStorage.setItem('an_fs',n)}catch(e){}const r=document.documentElement;if(n==='m')r.removeAttribute('data-fs');else r.setAttribute('data-fs',n);document.querySelectorAll('.fsz button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fs===n)))}
 function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.projectId&&window.FB.apiKey);
- openLayer(`<h2>Settings</h2>
- <div class="cmp"><div><small>Sync</small>${c?(SYNC.denied?'Blocked. Check the Firebase rules.':SYNC.live?'Connected. Changes are shared.':'Offline right now. Changes are saved here and sent later.'):'Not set up. The app works on this phone only.'}</div></div>
+ const tools=` <div class="row"><button class="btn ghost" data-a="checkin">Flight check-in</button><button class="btn ghost" data-a="guide">Offline guide</button></div>`
+ const sync=` <div class="cmp"><div><small>Sync</small>${c?(SYNC.denied?'Blocked. Check the Firebase rules.':SYNC.live?'Connected. Changes are shared.':'Offline right now. Changes are saved here and sent later.'):'Not set up. The app works on this phone only.'}</div></div>
  ${fromFile?'':`<label>Firebase project ID<input class="in" id="s-p" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc((ST.cfg&&ST.cfg.projectId)||'')}"></label><label>Firebase web API key<input class="in" id="s-k" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc((ST.cfg&&ST.cfg.apiKey)||'')}"></label><div class="row"><button class="btn" data-a="savecfg">Save and connect</button></div>`}
- <div class="row"><button class="btn ghost" data-a="checkin">Flight check-in</button><button class="btn ghost" data-a="guide">Offline guide</button></div>
+${modern?'':tools}
  <div class="row"><button class="btn ghost" data-a="check">Check connection</button><button class="btn plain" data-a="reload">Reload latest version</button></div>
  <div class="err" id="s-e" hidden></div>
- <div><div class="eyebrow" style="margin-bottom:8px">Bottom bar (this phone)</div>
+`
+ const fit=` <div><div class="eyebrow" style="margin-bottom:8px">Bottom bar (this phone)</div>
  <div class="srow"><span>Stretch screen down</span><span id="v-fit">${fitVal()}</span></div><input class="ios" type="range" id="r-fit" min="0" max="70" step="1" value="${fitVal()}" style="--p:${100*fitVal()/70}%">
  <div class="srow" style="margin-top:6px"><span>Lift bar up</span><span id="v-lift">${lsGet('an_lift','0')}</span></div><input class="ios" type="range" id="r-lift" min="0" max="40" step="1" value="${lsGet('an_lift','0')}" style="--p:${100*lsGet('an_lift','0')/40}%">
  <button class="btn ghost" data-a="fitreset" style="width:100%;margin-top:8px">Reset to standard position</button><p class="route" style="margin:6px 0 0">Stretch fills a blank strip under the bar. Lift raises the bar if it is cut off. Reset puts both back to the standard position and keeps them there.</p></div>
+`
+ openLayer(`<h2>Settings</h2>
+ ${modern?`<div class="toolsGroup"><h3>Trip tools</h3>
+ <button class="btn" data-a="play3">✦ Play in 3D</button>
+${tools}</div>
+ <div class="toolsGroup"><h3>Family & effects</h3>`:''}
+${modern?'':sync+fit}
   ${realAfter()?`<div class="swrow"><div><b>Edit this completed trip</b><p class="route" style="margin:2px 0 0">Off keeps the trip safe as read-only memories. Turn on to change photos, notes or ticks. Changes are shared with your partner.</p></div><input class="sw" type="checkbox" switch data-a="editsw" ${lsGet(ED_KEY,'0')==='1'?'checked':''} aria-label="Edit this completed trip"></div>`:''}
-  <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">${modern?'Launch your 3D adventure.':`A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.`}</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
-  ${IS_AN?`<div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">Soft baby themes, and eat, avoid and precaution notes for Kiana\u2019s mum on every activity.</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>`:''}
+  <div class="swrow"><div><b>${esc(KN0())} mode</b><p class="route" style="margin:2px 0 0">${modern?'Add a daily theme, stars and playful notes to the itinerary.':`A fun theme for every day, falling stars and playful notes for ${esc(KN0())}.`}</p></div><input class="sw" type="checkbox" switch data-a="kidsw" ${kidOn()?'checked':''} aria-label="${esc(KN0())} mode"></div>
+  ${IS_AN||modern?`<div class="swrow"><div><b>Mother mode</b><p class="route" style="margin:2px 0 0">${modern?'Gentle themes and food and travel notes for each activity.':'Soft baby themes, and eat, avoid and precaution notes for Kiana’s mum on every activity.'}</p></div><input class="sw" type="checkbox" switch data-a="momsw" ${momOn()?'checked':''} aria-label="Mother mode"></div>`:''}
   <p class="route" id="kcombo" style="margin:0" ${kidOn()&&momOn()?'':'hidden'}>Both modes are on: Family Magic ✨ is active.</p>
   <div class="swrow"><div><b>Sounds</b><p class="route" style="margin:2px 0 0">A 2 to 3 second tune. Works with or without the modes. Silent if the phone is on silent.</p></div><input class="sw" type="checkbox" switch data-a="ksnd" ${sndOn()?'checked':''} aria-label="Sounds"></div>
   <div class="swrow"><div><b>Falling effects</b><p class="route" style="margin:2px 0 0">Snow, stars, bubbles or flowers drifting on screen. Works with or without the modes.</p></div><input class="sw" type="checkbox" switch data-a="kfx" ${fxOn()?'checked':''} aria-label="Falling effects"></div>
   <div class="swrow"><div><b>Match the plan to my location</b><p class="route" style="margin:2px 0 0">Uses your phone’s location to check you are where the day’s plan says. Never shared or saved anywhere except on this phone.</p></div><input class="sw" type="checkbox" switch data-a="locsw" ${locOn()?'checked':''} aria-label="Match the plan to my location"></div>
   <button class="btn ghost" data-a="kplay" style="width:100%">Play today\u2019s tune</button>
- <div><div class="eyebrow" style="margin-bottom:8px">Text size (this phone)</div><div class="fsz" role="group" aria-label="Text size">${[['s','Small','14px'],['m','Normal','17px'],['l','Large','20px'],['xl','Extra large','23px']].map(([k,l,s])=>`<button data-fs="${k}" aria-pressed="${k===curFs()}"><span style="font-size:${s};display:block">Aa</span><span style="font-size:11px">${l}</span></button>`).join('')}</div></div>
+
+ ${modern?`</div><div class="toolsGroup"><h3>Display & navigation</h3>
+ <a class="btn ghost" href="index.html#settings">App themes & accessibility ↗</a>`:''}
+ <div><div class="eyebrow" style="margin-bottom:8px">Text size (this phone)</div><div class="fsz" role="group" aria-label="Text size">${[['s','Small','14px'],['m','Normal','17px'],['l','Large','20px'],['xl','Extra large','23px'],...(modern?[['xxl','Largest','25px']]:[])].map(([k,l,s])=>`<button data-fs="${k}" aria-pressed="${k===curFs()}"><span style="font-size:${s};display:block">Aa</span><span style="font-size:11px">${l}</span></button>`).join('')}</div></div>
  ${IS_AN?'':'<!--'}<div><div class="eyebrow" style="margin-bottom:8px">Colour mode (this phone)</div><div class="pals" role="group" aria-label="Colour mode">${Object.keys(window.PALS).map(k=>`<button class="pal" data-pal="${k}" aria-pressed="${k===curPal()}"><i><b style="background:${window.PALS[k][1]}"></b><b style="background:${window.PALS[k][3]}"></b><b style="background:${window.PALS[k][2]}"></b></i>${window.PALS[k][0]}</button>`).join('')}</div></div>${IS_AN?'':'-->'}
+${modern?`${fit}</div><div class="toolsGroup"><h3>Sharing & connection</h3>${sync}</div>`:''}
  <div class="eyebrow" style="text-align:center;margin-top:10px;opacity:.6">${BUILD}</div>
  <div class="row"><a class="btn ghost" href="index.html" style="flex:1">Back to My Trips</a><button class="btn plain" data-a="close">Close</button></div><div class="row"><button class="btn plain" data-a="lock">Lock app (forget passphrase)</button></div>
  <p class="route" style="margin:0">Version 2 · ${DEV()}<br>${screenInfo()}</p>`)}
@@ -593,7 +605,7 @@ function buildCombos(){for(const dd of DAYS){const d=dd.n;try{const K=KT[TC.kday
   g:(K.dark||M.dark)?B.g:'linear-gradient(165deg,'+K.bg+' 0,'+M.bg+' 58%,#FFF6DD 100%)',m:[K.m[0],K.m[1],K.m[2],K.m[3]],ka:K.ac,ma:M.ac,up:false})}catch(e){}}}
 
 /* ---- state: modes, sounds, effects ---- */
-const momOn=()=>IS_AN&&lsGet('an_mom','0')==='1';
+const momOn=()=>(IS_AN||modern)&&lsGet(modern?'travel_mom':'an_mom','0')==='1';
 const anyMode=()=>kidOn()||momOn();
 const flagOn=(k)=>{const v=lsGet(k,null);return v===null?anyMode():v==='1'};
 const sndOn=()=>flagOn('an_ksnd'),fxOn=()=>flagOn('an_kfx');
@@ -670,7 +682,7 @@ function momSheet(n){try{n=n||kDay();const sea=TC.sea(n),d=dayOf(n),li=a=>a.map(
  <div class="row" style="margin-top:10px"><button class="btn plain" data-a="close">Close</button></div>`)}catch(e){}}
 function syncSw(){try{[['kidsw',kidOn()],['momsw',momOn()],['ksnd',sndOn()],['kfx',fxOn()]].forEach(([a,v])=>{const e=document.querySelector('[data-a="'+a+'"]');if(e&&e.type==='checkbox')e.checked=v});
  const c=document.getElementById('kcombo');if(c)c.hidden=!(kidOn()&&momOn())}catch(e){}}
-function setMode(which,on){if(modern&&which==="kid"&&on){launchGame();return}try{const before=anyMode();lsSet(which==='kid'?'an_kiana':'an_mom',on?'1':'0');
+function setMode(which,on){try{const before=anyMode();lsSet(which==='kid'?'an_kiana':modern?'travel_mom':'an_mom',on?'1':'0');
  if(on&&!before){lsSet('an_ksnd','1');lsSet('an_kfx','1')}
  if(!on&&!anyMode()){lsSet('an_ksnd','0');lsSet('an_kfx','0')}
  kidApply.k=undefined;render('keep');syncSw();

@@ -530,7 +530,7 @@ function showLock(msg){$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="
 async function start(){await loadLocal();const s=seed();if(s==='kit'||s==='both')await saveLocal('kit');if(s==='fam'||s==='both')await saveLocal('fam');if(migrate()){if(F.fam.at)await change('fam');else await saveLocal('fam')}if(migrateKit()){if(F.kit.at)await change('kit');else await saveLocal('kit')}
  TAB=['trips','pass','family','kit'].includes(lsGet('mt_tab','trips'))?lsGet('mt_tab','trips'):'trips';
  $('mpane').innerHTML='<div class="mskel"><i></i><i></i><i></i></div>';drawNav();
- await buildTrips(false);render();refreshTrips();pull().finally(()=>anImport());flush();
+ await buildTrips(false);render();if(location.hash==='#settings'){history.replaceState(null,'',location.pathname+location.search);settingsSheet()}refreshTrips();pull().finally(()=>anImport());flush();
  // first time on a live or just-finished trip day: offer the trip directly
  try{if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}

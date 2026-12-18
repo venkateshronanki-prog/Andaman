@@ -38,11 +38,25 @@ with sync_playwright() as p:
     a.wait_for_selector('.play3')
     assert not a.locator('#atlas').count()
     assert a.locator('.chip').count()==2
+    for tab in ('today','trip','book','list','money'):
+        a.click('#nav [data-t='+tab+']')
+        assert a.locator('.tripTools [data-a=settings]').is_visible()
+    a.click('#nav [data-t=today]')
+    a.click('.tripTools [data-a=settings]')
+    for action in ('checkin','guide','play3','kidsw','momsw','ksnd','kfx','locsw','fitreset','reload','lock'):
+        assert a.locator('#layer [data-a='+action+']').count()==1,action
+    for width,height in [(320,568),(390,844),(844,390),(834,1194),(1024,1366),(1366,1024)]:
+        a.set_viewport_size(dict(width=width,height=height))
+        assert a.evaluate('''Math.abs(innerHeight-document.querySelector('#nav').getBoundingClientRect().bottom)<2 &&
+            [...document.querySelectorAll('#nav,.shb,.toolsGroup')].every(e=>e.scrollWidth<=e.clientWidth+1)''')
+    a.set_viewport_size(dict(width=390,height=844))
+    a.click('.shdone')
     a.locator('.chip').last.click()
     a.locator('.play3').click()
     f=a.frame_locator('#game')
     f.locator('canvas').wait_for()
     assert 'Day 2' in f.locator('#where').text_content()
+    f.locator('#begin').click()
     f.locator('#exit').click()
     a.click('#nav [data-t=book]')
     a.click('[data-a=reservation]')

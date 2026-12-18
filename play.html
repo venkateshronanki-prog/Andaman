@@ -2,9 +2,29 @@
 <style>
 @font-face{font-family:Fun;src:url(fun.ttf)}@font-face{font-family:D;src:url(fonts/dmsans-700.woff2)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:linear-gradient(var(--sky),var(--haze) 70%,#fff4d7);color:#182754;font:16px D;height:100dvh;overflow:hidden;user-select:none}canvas{position:absolute;inset:0;touch-action:none;cursor:grab}header,footer,main{position:absolute;left:50%;transform:translateX(-50%);width:min(93%,600px);text-align:center;pointer-events:none}header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}header{top:max(12px,env(safe-area-inset-top));z-index:2}button,a{background:#fffdf2;border:0;border-radius:24px;color:inherit;font:16px Fun;padding:11px 15px;box-shadow:0 4px 0 #18275425;pointer-events:auto;cursor:pointer;text-decoration:none;min-height:44px}button:active,a:active{transform:translateY(3px);box-shadow:none}main{top:max(70px,10dvh)}small{font:12px D;letter-spacing:2px;text-transform:uppercase}h1{margin:4px 0;font:clamp(32px,5.6dvh,64px)/1 Fun;letter-spacing:-1px;text-shadow:0 3px #ffffff77}footer{bottom:max(14px,env(safe-area-inset-bottom));width:min(94%,460px)}article{background:#fffcf1;border-radius:28px;padding:15px 17px;box-shadow:0 6px 0 #17285b24,0 12px 42px #1233}p{margin:5px 0 12px;font-size:15px}nav button{flex:1;background:#253565;color:white;white-space:nowrap;padding:10px 5px}nav button:nth-child(2){background:#ac395a}nav button:nth-child(3){background:#006963}#stars{color:#ee9213;font-size:21px;letter-spacing:2px}b{font:21px Fun}#days{display:flex;overflow:auto;pointer-events:auto;justify-content:safe center;gap:7px;margin-top:14px}#days a{padding:8px 14px;min-height:36px;font-size:15px}#days .active{background:#182754;color:white}dialog{max-height:80vh;overflow:auto;width:min(92%,420px);border:0;padding:22px;border-radius:28px;color:inherit;background:#fff8e7;text-align:center}dialog::backdrop{background:#17254e88}dialog a{display:block;margin:12px 0;background:#fff}dialog button{background:#ffce56}#hint{display:inline-block;font-size:12px;margin:0 0 10px;background:#fff9;padding:5px 12px;border-radius:20px}@media(max-height:650px){main{top:60px}h1{font-size:28px}#hint,#days{display:none}article{padding:9px}p{margin:3px;font-size:13px}header{top:6px}}@media(max-height:480px){main{left:2%;transform:none;width:35%}footer{right:1%;left:auto;transform:none;width:42%}nav button{font-size:12px}}
+#actions button{position:relative;min-height:46px}
+#actions .suggest{box-shadow:0 0 0 3px #ffbe22,0 4px #b27816}
+#actions .suggest:before{content:'▼';position:absolute;top:-9px;color:#ffcd38;left:calc(50% - 7px);font-size:14px}
+#actions button:disabled{opacity:.54}
+#hint{display:inline-block;min-height:38px;margin-bottom:8px;padding:8px 16px;font:15px Fun;background:#fffdf2}
+#guide h2{font:30px/1 Fun;margin:12px 0}
+#guide p{line-height:1.5}
+#example{margin:12px auto 18px;display:flex;gap:8px;justify-content:center}
+#example span{border-radius:16px;background:#203362;color:white;padding:10px;font-family:Fun}
+#example .first{background:#ffcf48;color:#203362}
+#guide{max-height:88dvh;overflow:auto}
+#guide button{min-width:170px}
+#days a{flex:none;min-height:42px}
+#task{min-height:1.4em}
+header{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+main small,#place{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:365px){header a,header button{font-size:14px;padding:9px}article{padding:10px}#actions button{font-size:14px}}
+@media(max-height:650px){#hint{margin:0 0 4px;min-height:32px}main small{font-size:10px}#place{font-size:12px}}
+@media(orientation:landscape) and (max-height:540px){header{width:98%;max-width:none}footer{width:39%;right:max(8px,env(safe-area-inset-right));bottom:10px;left:auto;transform:none}main{top:70px;left:max(6px,env(safe-area-inset-left));width:27%;transform:none}main h1{font-size:24px}article{padding:8px}#mission{font-size:16px}#stars{font-size:14px}#actions button{font-size:12px}#task{font-size:12px}#days{display:none}}
 </style>
 <header><a id=exit>‹ Trip</a><button id=worlds>★ Stars</button><button id=sound>Sound off</button></header>
 <main><small id=where></small><h1 id=title></h1><span id=place></span></main>
-<footer><div id=hint>Drag to look around · Tap your friend</div><article><section><b id=mission></b><span id=stars></span></section><p id=task aria-live=polite></p><nav id=actions></nav></article><div id=days></div></footer>
+<footer><button id=hint>How to play ?</button><article><section><b id=mission></b><span id=stars></span></section><p id=task aria-live=polite></p><nav id=actions></nav></article><div id=days></div></footer>
+<dialog id=guide aria-labelledby="goal"><small id=gameName></small><h2 id=goal></h2><p id=steps></p><div id=example></div><p>Three stars unlock a surprise. Drag the island to turn it, or use the buttons below it.</p><button id=begin>Show me</button></dialog>
 <dialog id=album><b>My adventure book</b><div id=list></div><button onclick="album.close()">Back to play</button></dialog>
 <script src=three.js></script><script>window.onerror=()=>{document.getElementById('task').textContent='3D is unavailable. Tap Trip to go back.'}</script><script src=play.js></script>
