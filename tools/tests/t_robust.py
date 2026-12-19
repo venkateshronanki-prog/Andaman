@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import SHOTS, Env, PASS, ist, stage, chk, summary, setkey
 
 async def fits(pg):
-    return await pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#mpane *,#pane *')].every(e=>{const r=e.getBoundingClientRect();return r.width===0||r.right<=innerWidth+2||e.closest('.mcar,.mchips,.chips,.mstrip,.dchips,.mbars,svg,.vc,.mvc')})")
+    return await pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#mpane *,#pane *')].every(e=>{const r=e.getBoundingClientRect();return r.width===0||r.right<=innerWidth+2||e.closest('.mcar,.mchips,.chips,.mstrip,.dchips,.mbars,svg,.vc,.mvc,.leaflet-container,.film')})")
 
 async def main():
     root = stage()
@@ -26,7 +26,7 @@ async def main():
         await A.evaluate("document.querySelector('[data-doc]').click()"); await A.wait_for_timeout(2500)
         chk('offline: a booking PDF opens', await A.evaluate("document.querySelector('#vc')&&document.querySelector('#vc').dataset.ready==='1'&&!!document.querySelector('#vc canvas')"))
         await A.goto(E.url + 'trip.html?t=coorg-sample'); await A.wait_for_timeout(2000)
-        chk('offline: the sample trip opens with its design', await A.evaluate("!!document.querySelector('nav button')&&!!document.getElementById('tripcss')"))
+        chk('offline: the sample trip opens with its design', await A.evaluate("!!document.querySelector('nav button')&&(!!document.getElementById('tripcss')||[...document.styleSheets].some(s=>(s.href||'').endsWith('travel.css')&&s.cssRules.length>50))"))
         for t in ['pass', 'family', 'kit', 'trips']:
             await A.goto(E.url); await A.wait_for_timeout(800)
         chk('offline: no errors', not A.errs, A.errs[:3])
@@ -36,7 +36,7 @@ async def main():
         B = await E.phone(clock=ist(2026, 12, 14, 10, 0))
         await setkey(B, E.url); await B.goto(E.url); await B.wait_for_selector('#mcards a', timeout=15000); await B.wait_for_timeout(1500)
         chk('sharing blocked: home still works and says so', await B.evaluate("document.getElementById('msync').className.includes('bad')"))
-        await B.click('[data-tab=kit]'); await B.evaluate("document.querySelector('.mkt.add').click()"); await B.fill('#tn', 'X'); await B.fill('#ti', 'a'); await B.evaluate("document.querySelector('[data-a=tsave]').click()"); await B.wait_for_timeout(500)
+        await B.click('[data-tab=kit]'); await B.evaluate("document.querySelector('.scenic[data-a=tpl]').click()"); await B.fill('#tn', 'X'); await B.fill('#ti', 'a'); await B.evaluate("document.querySelector('[data-a=tsave]').click()"); await B.wait_for_timeout(500)
         chk('sharing blocked: edits still saved on the phone', 'X' in await B.evaluate("document.querySelector('.mkit').innerText"))
         chk('sharing blocked: no errors', not B.errs, B.errs[:3]); E.fs.deny = False; await B.ctx.close()
         E.fs.down = True

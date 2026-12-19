@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-roamkin-5';
+const CACHE='mt-roamkin-6';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -33,6 +33,9 @@ const IDB={db:null,fail:false,mem:{kv:{},ph:{}},
  get(s,k){if(IDB.fail)return Promise.resolve(IDB.mem[s][k]);return new Promise(res=>{try{const q=IDB.db.transaction(s).objectStore(s).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})},
  set(s,k,v){IDB.mem[s][k]=v;if(IDB.fail)return Promise.resolve(true);return new Promise(res=>{try{const t=IDB.db.transaction(s,'readwrite');t.objectStore(s).put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)}catch(e){res(false)}})},
  del(s,k){delete IDB.mem[s][k];if(IDB.fail)return Promise.resolve(true);return new Promise(res=>{try{const t=IDB.db.transaction(s,'readwrite');t.objectStore(s).delete(k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)}catch(e){res(false)}})},
+ range(s,lo,hi){if(IDB.fail){const o={};for(const k in IDB.mem[s])if((lo==null||k>=lo)&&(hi==null||k<=hi))o[k]=IDB.mem[s][k];return Promise.resolve(o)}
+  return new Promise(res=>{const out={};try{const R=lo!=null&&hi!=null?IDBKeyRange.bound(lo,hi):lo!=null?IDBKeyRange.lowerBound(lo,true):IDBKeyRange.upperBound(hi,true);const q=IDB.db.transaction(s).objectStore(s).openCursor(R);q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue()}else res(out)};q.onerror=()=>res(out)}catch(e){res(out)}})},
+ keys(s){if(IDB.fail)return Promise.resolve(Object.keys(IDB.mem[s]));return new Promise(res=>{try{const q=IDB.db.transaction(s).objectStore(s).getAllKeys();q.onsuccess=()=>res((q.result||[]).map(String));q.onerror=()=>res([])}catch(e){res([])}})},
  all(s){if(IDB.fail)return Promise.resolve(Object.assign({},IDB.mem[s]));return new Promise(res=>{try{const out={};const q=IDB.db.transaction(s).objectStore(s).openCursor();q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue()}else res(out)};q.onerror=()=>res(out)}catch(e){res({})}})}};
 
 /* ================= state, validation, self-repair ================= */
@@ -66,7 +69,21 @@ function save(now){if(!ST)return;clearTimeout(saveT);const go=()=>{IDB.set('kv',
 window.addEventListener('pagehide',()=>save(true));
 document.addEventListener('visibilitychange',()=>{if(!ST||!TC)return;if(document.hidden){lsSet(LK('seen'),String(Date.now()));save(true)}else{if(!RO)poll();try{wxFetch();tdFetch()}catch(e){}try{locFix();const c=clock();if(c.live&&!ST.ui.pv&&ST.ui.day&&ST.ui.day!==TC.iso[c.day]&&tab==='today'&&!document.querySelector('.ov')){sel=c.day;ST.ui.day=TC.iso[c.day];render('saved')}}catch(e){}}});
 function getPh(id){return phMem[id]||null}
-async function setPh(id,img){if(img){phMem[id]=img;await IDB.set('ph',id,img)}else{delete phMem[id];await IDB.del('ph',id)}}
+async function setPh(id,img){const hi=id.startsWith('hi-');if(img){if(!hi)phMem[id]=img;await IDB.set('ph',id,img);if(hi)delete IDB.mem.ph[id]}else{delete phMem[id];await IDB.del('ph',id)}}
+async function hiPh(id){const k='hi-'+id;if(phMem[k])return phMem[k];try{const v=await IDB.get('ph',k);return typeof v==='string'?v:null}catch(e){return null}}
+/* Small previews: lists, covers and collages show a resized copy instead of the full photo, made once and kept on the phone.
+   Full photos as text inside the page made Memories take seconds to open and could run the phone out of memory. */
+const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const THM=new Map(),THQ=[];let thBusy=false;
+function thk(src,max){let h=0;const n=src.length,st=Math.max(1,(n/97)|0);for(let i=23;i<n;i+=st)h=(h*31+src.charCodeAt(i))|0;return max+'-'+n+'-'+(h>>>0).toString(36)}
+function pic(src,max){if(!src||typeof src!=='string')return BLANK;if(!src.startsWith('data:image/')||src.length<90000)return src;const k=thk(src,max||600),u=THM.get(k);if(typeof u==='string')return u;
+ if(u===undefined){THM.set(k,0);THQ.push([k,src,max||600]);setTimeout(thRun,0)}return BLANK+'" data-thk="'+k}
+async function thRun(){if(thBusy)return;thBusy=true;try{while(THQ.length){const [k,src,max]=THQ.shift();let u=null;
+ try{const c=await IDB.get('kv','th:'+k);if(typeof c==='string'&&c.startsWith('data:image/'))u=c}catch(e){}
+ if(!u){try{const im=new Image();im.decoding='async';im.src=src;await im.decode();const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));
+   const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,cv.width,cv.height);u=cv.toDataURL('image/jpeg',.84);IDB.set('kv','th:'+k,u).then(()=>{delete IDB.mem.kv['th:'+k]})}catch(e){u=null}}
+ THM.set(k,u||src);document.querySelectorAll('img[data-thk="'+k+'"]').forEach(im=>{im.src=u||src;im.removeAttribute('data-thk')});await new Promise(r=>setTimeout(r,16))}}finally{thBusy=false}}
+async function thWarm(){try{const all=await IDB.range('kv','th:','th:\uffff');for(const key in all){const v=all[key];if(typeof v==='string'&&!THM.has(key.slice(3)))THM.set(key.slice(3),v)}}catch(e){}}
 
 /* ================= crypto ================= */
 let K=null,KRAW=null,TRIP=null;
@@ -265,7 +282,7 @@ function drawNav(){
  }
  $('nav').innerHTML=tabs.map(([k,l])=>`<button data-t="${k}" aria-selected="${tab===k}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
 function thumb(it){const ph=getPh(it.id),k=kindOf(it.x);
- return `<button class="th" data-ph="${esc(it.id)}" data-q="${esc(it.x.slice(0,60))}" aria-label="${ph?'Change photo':'Add photo'}">${ph?`<img src="${ph}" alt="">`:`<svg viewBox="0 0 96 96" width="52" height="52" aria-hidden="true"><use href="#k-${k}"/></svg>`}<i>${ph?'✎':'+'}</i></button>`}
+ return `<button class="th" data-ph="${esc(it.id)}" data-q="${esc(it.x.slice(0,60))}" aria-label="${ph?'Change photo':'Add photo'}">${ph?`<img src="${pic(ph,240)}" alt="">`:`<svg viewBox="0 0 96 96" width="52" height="52" aria-hidden="true"><use href="#k-${k}"/></svg>`}<i>${ph?'✎':'+'}</i></button>`}
 function installBanner(){let standalone=false;try{standalone=!!(window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))}catch(e){}if(standalone||ST.ui.nohint)return'';
  return `<div class="install"><div><b>Install this app.</b> Tap the Share button in Safari, then Add to Home Screen. It then opens full screen and works with no signal.</div><button data-a="hint">Got it</button></div>`}
 function glance(its,dn,isNow,c){try{const n=its.length,k=its.filter(i=>dn.has(i.id)).length;const hmn=t=>{const m=/^(\d+):(\d+)/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
@@ -280,7 +297,7 @@ const icons=['M5 4h14v17H5zM9 2v4m6-4v4M5 9h14m-11 4h3m2 0h3m-8 4h3','M2 5h20v5a
 function ico(n){return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[n]+'"/></svg>'}
 function tripBanner(d){
  const cover=getPh('cover-'+d.n)
- return `<div class="tripBanner"><div class="posterArt">${cover?`<img alt="" src="${cover}">`:TripArt.art(worldIndex)}</div>
+ return `<div class="tripBanner"><div class="posterArt">${cover?`<img alt="" src="${pic(cover,1400)}">`:TripArt.art(worldIndex)}</div>
  <small>●　${esc(TC.region||'Family trip')}</small><strong>${esc(TC.title)}</strong>
  <span>${esc(TC.range)} · ${DAYS.length} days</span>
  <button data-ph="cover-${d.n}" data-q="${esc(d.title)}" aria-label="Change day photo">＋ Photo</button></div>`
@@ -336,7 +353,7 @@ function viewToday(){
  if(isNow)h+=`<div id="leavec"></div><section class="now" style="${theme(d)}" id="nowc"></section>`;
  h+=locCard(sel);h+=kidCard(d,its,dn);
  const cover=getPh('cover-'+sel);
- h+=`<div class="cover" style="${theme(d)}"><div class="art">${cover?`<img src="${cover}" alt="">`:modern?TripArt.art(worldIndex):SC[d.sc]||''}</div><button class="photo" data-ph="cover-${sel}" data-q="${esc(d.title)}">${cover?'Change photo':'Add photo'}</button><div class="meta"><div style="display:flex;gap:6px;flex-wrap:wrap">${early(its)?'<span class="pill rose">Early start '+its[0].t+'</span>':''}<span class="pill mint">${esc(d.stay.replace(/ \(.*\)/,''))}</span></div></div></div>${modern?dashboard(d,its,dn):'<div class="dinfo" id="dinfo"></div>'}${glance(its,dn,isNow,c)}`;
+ h+=`<div class="cover" style="${theme(d)}"><div class="art">${cover?`<img src="${pic(cover,1400)}" alt="">`:modern?TripArt.art(worldIndex):SC[d.sc]||''}</div><button class="photo" data-ph="cover-${sel}" data-q="${esc(d.title)}">${cover?'Change photo':'Add photo'}</button><div class="meta"><div style="display:flex;gap:6px;flex-wrap:wrap">${early(its)?'<span class="pill rose">Early start '+its[0].t+'</span>':''}<span class="pill mint">${esc(d.stay.replace(/ \(.*\)/,''))}</span></div></div></div>${modern?dashboard(d,its,dn):'<div class="dinfo" id="dinfo"></div>'}${glance(its,dn,isNow,c)}`;
  h+=taCard(sel);
  h+=`<div class="addrow"><button class="btn" data-a="add">+ Add activity</button></div>`;
  h+=`<ol class="tl" style="${theme(d)}">${its.length?its.map(it=>row(it,dn)).join(''):'<li><span></span><div class="x" style="color:var(--soft)">No activities yet. Tap Add activity.</div><span></span></li>'}</ol>`;
@@ -357,7 +374,7 @@ function viewTrip(){const c=clock();
  let h=`${back()}<div class="top"><div><div class="eyebrow">${esc(TC.range)}</div><h1>${esc(TC.title)}</h1></div><span class="pill">${sub}</span></div>${installBanner()}${stat()}
  <div class="hero"><div class="art">${SC[TC.heroScene]||SC.sunset||''}</div><div class="meta"><div class="route">${esc(TC.route)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${TC.pills.map(p=>`<span class="pill ${esc(p[0])}">${esc(p[1])}</span>`).join('')}</div></div></div>${c.after&&!RO?'<button class="btn ghost" data-t="mem" style="width:100%;margin:0 0 12px">Open Memories</button>':''}
  <div class="sec"><h2>Day by day</h2><span class="prog">Tap a day to open it</span></div><div class="dcards">`;
- DAYS.forEach(d=>{const its=itemsFor(d.n),cv=getPh('cover-'+d.n);h+=`<button class="dc" data-go="${d.n}" style="${theme(d)}"><div class="th">${cv?`<img src="${cv}" alt="">`:modern?TripArt.art(worldIndex):SC[d.sc]||''}</div><div class="tx"><small>${dow(d)}${early(its)?' · early start':''} · ${its.length} activities</small><b>${esc(d.title)}</b><small>${esc(d.stay.replace(/ \(.*\)/,''))}</small></div></button>`});
+ DAYS.forEach(d=>{const its=itemsFor(d.n),cv=getPh('cover-'+d.n);h+=`<button class="dc" data-go="${d.n}" style="${theme(d)}"><div class="th">${cv?`<img src="${pic(cv,400)}" alt="">`:modern?TripArt.art(worldIndex):SC[d.sc]||''}</div><div class="tx"><small>${dow(d)}${early(its)?' · early start':''} · ${its.length} activities</small><b>${esc(d.title)}</b><small>${esc(d.stay.replace(/ \(.*\)/,''))}</small></div></button>`});
  h+=`</div><p class="route" style="text-align:center;margin:20px 0 4px">Edits are shared with your partner when you are online.</p>`;
  $('pane').innerHTML=h;status()}
 const docById=id=>DOCS.find(x=>x.id===id)||{id,title:'Document',grp:'',pages:0};
@@ -386,7 +403,7 @@ function viewMoney(){const ex=expList();const env=typeof ST.syn.meta.budget==='n
  <div class="sum"><div class="card"><small>Paid in advance</small><b>${inr(paid)}</b></div><div class="card"><small>Logged on trip</small><b>${inr(spent)}</b></div><div class="card"><small>Budget for cabs, tickets, food</small><b>${inr(env)}</b></div><div class="card"><small>${env-spent>=0?'Left':'Over'}</small><b style="color:var(${env-spent>=0?'--ok':'--bad'})">${inr(Math.abs(env-spent))}</b></div></div>
  ${spendChart(ex,env,spent)}
  <div class="card" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Paid in advance, by type</div>${TC.bookCats.map(c=>{const v=BOOK.filter(b=>b.cat===c).reduce((a,b)=>a+b.amt,0);return `<div class="cat"><span>${esc(c)}</span><div class="tr"><i style="width:${paid?100*v/paid:0}%"></i></div><b>${inr(v)}</b></div>`}).join('')}</div>
- ${RO?'':`<div class="sec"><h2>Add an expense</h2></div><form class="ex card" id="exf"><input class="in" id="exa" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in ${IS_AN?'₹':esc(curSym(curSel()))}" required aria-label="Amount"><select class="in" id="exc" aria-label="Category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>${IS_AN?'':exExtra()}<input class="in full" id="exn" placeholder="What was it for? (optional)" aria-label="Note"><button class="btn full" type="submit">Add expense</button></form>`}${IS_AN?'':whoPaid(ex)}
+ ${RO?'':`<div class="sec"><h2>Add an expense</h2></div><form class="ex card" id="exf" novalidate><input class="in" id="exa" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in ${IS_AN?'₹':esc(curSym(curSel()))}" required aria-label="Amount"><select class="in" id="exc" aria-label="Category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>${IS_AN?'':exExtra()}<input class="in full" id="exn" placeholder="What was it for? (optional)" aria-label="Note"><button class="btn full" type="submit">Add expense</button></form>`}${IS_AN?'':whoPaid(ex)}
  <div class="sec"><h2>Your spending</h2><span class="prog">${ex.length} entr${ex.length===1?'y':'ies'}</span></div>`;
  if(ex.length)h+=`<div class="card" style="margin-bottom:12px">${CATS.map(c=>`<div class="cat"><span>${c}</span><div class="tr"><i style="width:${100*by[c]/mx}%"></i></div><b>${inr(by[c])}</b></div>`).join('')}</div><div class="card">${ex.slice().reverse().map(e=>`<div class="rowx"><div><b>${esc(e.n||e.c)}</b><br><small>${esc(e.c)} · ${esc(e.d||'')}${e.pb?' · paid by '+esc(e.pb):e.by&&e.by!==DEV()?' · partner':''}${e.cur&&e.cur!=='INR'&&e.fa?' · '+esc(e.cur)+' '+esc(String(e.fa)):''}</small></div><b>${inr(e.a)}</b>${RO?'':`<button class="dl" data-del="${esc(e.id)}" aria-label="Delete">×</button>`}</div>`).join('')}</div>`;
  else h+=`<div class="card empty">Nothing logged yet. Add your first cab, meal or ticket above.</div>`;
@@ -449,7 +466,7 @@ async function loadDocBytes(d){const r=await fetch(d.file);if(!r.ok)throw new Er
 async function docViewer(id){const d=DOCS.find(x=>x.id===id);if(!d)return;cleanupDoc();
  $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(d.title)}</b><button class="btn plain" data-a="shareoriginal" data-id="${esc(d.id)}" style="min-height:40px">Original</button></header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">Tap a page to zoom. This is your original file, stored in the app, so it opens with no signal.</div></div></div>`;
  try{const bytes=await loadDocBytes(d);const vc=$('vc');vc.innerHTML='';
-  if(d.mime==='application/pdf'&&window.pdfjsLib){
+  if(d.mime==='application/pdf'&&(window.pdfjsLib||(await window.needScript("pdf.min.js")&&window.pdfjsLib))){
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
    const pdf=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const cssW=Math.min(window.innerWidth-20,900);const scale=Math.min(3.2,(cssW*dpr*1.6)/base.width);const vp=pg.getViewport({scale});
@@ -461,7 +478,7 @@ async function docViewer(id){const d=DOCS.find(x=>x.id===id);if(!d)return;cleanu
 async function shareOriginal(id){const d=DOCS.find(x=>x.id===id);if(!d)return;try{const bytes=await loadDocBytes(d);const f=new File([bytes],d.src,{type:d.mime});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:d.title})}
   else{const u=URL.createObjectURL(f);docUrls.push(u);const a=document.createElement('a');a.href=u;a.download=d.src;document.body.appendChild(a);a.click();a.remove()}}catch(e){if(!e||e.name!=='AbortError')toast('Could not share the original')}}
-function photoView(id,q,title){try{const u=getPh('hi-'+id)||getPh(id);if(!u){photoSheet(id,q);return}cleanupDoc();
+async function photoView(id,q,title){try{const u=(await hiPh(id))||getPh(id);if(!u){photoSheet(id,q);return}cleanupDoc();
  $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(title||'Photo')}</b>${RO?'<span style="min-width:60px"></span>':`<button class="btn plain" data-a="phchange" data-id="${esc(id)}" data-q="${esc(q||'')}" style="min-height:40px">Change</button>`}</header><div class="pg"><div class="vc" id="vc"></div><div class="hint">Tap the photo to zoom in or out.${RO?'':' Change lets you replace or remove it.'}</div></div></div>`;
  const im=new Image();im.alt='';im.dataset.z='1';im.style.cssText='width:100%;border-radius:8px';im.src=u;$('vc').appendChild(im);$('vc').dataset.ready='1'}catch(e){try{photoSheet(id,q)}catch(x){}}}
 function photoSheet(id,q){const has=!!getPh(id);
@@ -476,8 +493,8 @@ function pickPhoto(id){const pk=$('pick');pk.onchange=()=>{const f=pk.files&&pk.
   await setPh(id,url);if(hi.length>url.length*1.15)await setPh('hi-'+id,hi);else await setPh('hi-'+id,null);queueSet('photos/'+id,{img:url,by:DEV(),at:Date.now()});closeLayer();render('keep');toast('Photo saved')};im.src=r.result};r.readAsDataURL(f);pk.value=''};pk.click()}
 /* Photos were first shared small (about 1100 px). Where this phone still has its sharp copy, share a much better one
    (up to 1800 px, about 680 KB) so the other phone and the memories look right. Runs once per phone, quietly. */
-async function sharpen(){try{if(lsGet(LK('sharp2'),'')==='1')return;const ids=Object.keys(phMem).filter(k=>k.startsWith('hi-')&&!k.startsWith('hi-ud-')).map(k=>k.slice(3)).filter(id=>phMem[id]&&phMem[id].length<450000);
- for(const id of ids){const hi=getPh('hi-'+id);if(!hi)continue;const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=hi});if(!im)continue;
+async function sharpen(){try{if(lsGet(LK('sharp2'),'')==='1')return;const ids=(await IDB.keys('ph')).filter(k=>k.startsWith('hi-')&&!k.startsWith('hi-ud-')).map(k=>k.slice(3)).filter(id=>phMem[id]&&phMem[id].length<450000);
+ for(const id of ids){const hi=await hiPh(id);if(!hi)continue;const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=hi});if(!im)continue;
   let w=Math.min(1800,im.width),q=.86,u='';const cv=document.createElement('canvas');for(let i=0;i<8;i++){cv.width=w;cv.height=Math.max(1,Math.round(im.height*w/im.width));const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,cv.width,cv.height);u=cv.toDataURL('image/jpeg',q);if(u.length<680000)break;w=Math.round(w*.88);q=Math.max(.62,q-.04)}
   if(u&&u.length>getPh(id).length*1.2&&u.length<700000){await setPh(id,u);queueSet('photos/'+id,{img:u,by:DEV(),at:Date.now()})}
   await new Promise(r=>setTimeout(r,250))}
@@ -825,7 +842,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='Roamkin · build 19 Dec 2026 G';
+const BUILD='Roamkin · build 19 Dec 2026 H';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
@@ -875,7 +892,7 @@ function cleanName(t){return String(t||'').replace(/\s+/g,' ').replace(/[;,]/g,'
 async function autoName(url,fname){
  const base=cleanName(String(fname||'').replace(/\.[^.]+$/,'').replace(/[_]+/g,' '));
  const stamp=()=>{const n=new Date(Date.now()+TZ());return n.getUTCDate()+' '+MON[n.getUTCMonth()]+' '+String(n.getUTCHours()).padStart(2,'0')+':'+String(n.getUTCMinutes()).padStart(2,'0')};
- if(udIsPdf(url)&&window.pdfjsLib){
+ if(udIsPdf(url)&&(window.pdfjsLib||(await window.needScript("pdf.min.js")&&window.pdfjsLib))){
   try{const task=(async()=>{const b64=url.slice(url.indexOf(',')+1),bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;let text='',title='';
    try{const m=await pdf.getMetadata();title=cleanName(m&&m.info&&m.info.Title)}catch(e){}
@@ -900,7 +917,7 @@ function renameSheet(id){const u=getPh(id);if(!u)return;
  openLayer(`<h2>Rename document</h2><p class="route" style="margin:0">Use a name you will recognise at the counter, like “Makruzz ferry ticket”.</p><label class="fld"><input id="udn" type="text" maxlength="60" value="${esc(udName(u))}" autocomplete="off" autocapitalize="sentences" style="width:100%"></label><div class="row" style="margin-top:10px"><button class="btn plain" data-a="close">Cancel</button><button class="btn" data-a="udrenamego" data-id="${esc(id)}">Save name</button></div>`);
  try{const o=$('ovl');if(o)o.classList.add('top')}catch(x){}}
 async function renameUdGo(id){const u=getPh(id),inp=$('udn');if(!u||!inp)return;const nm=cleanName(inp.value);if(!nm){toast('Type a name first');return}
- const nu=setUdName(u,nm),hi=getPh('hi-'+id);await setPh(id,nu);if(hi)await setPh('hi-'+id,setUdName(hi,nm));
+ const nu=setUdName(u,nm),hi=await hiPh(id);await setPh(id,nu);if(hi)await setPh('hi-'+id,setUdName(hi,nm));
  if(!udLocal().includes(id))queueSet('photos/'+id,{img:nu,by:DEV(),at:Date.now()});
  closeLayer();render('keep');toast('Renamed');setTimeout(()=>{try{udViewer(id)}catch(e){}},50)}
 function pickUserDoc(){const pk=document.createElement('input');pk.type='file';pk.accept='application/pdf,image/*';pk.style.display='none';document.body.appendChild(pk);
@@ -915,10 +932,10 @@ function pickUserDoc(){const pk=document.createElement('input');pk.type='file';p
     let hi=null;try{let w2=Math.min(2400,im.width),q2=.86,u2;const c2=document.createElement('canvas');for(let i=0;i<6;i++){c2.width=w2;c2.height=Math.max(1,Math.round(im.height*w2/im.width));const x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(im,0,0,c2.width,c2.height);u2=c2.toDataURL('image/jpeg',q2);if(u2.length<2200000)break;w2=Math.round(w2*.85);q2=Math.max(.7,q2-.04)}if(u2.length>url.length*1.15)hi=u2}catch(e){}
     try{await add(url,url.length<=640000,hi)}catch(e){toast('Could not save that file')}done()};im.src=r.result};r.readAsDataURL(f)}};
  pk.click()}
-async function udViewer(id){const u0=getPh(id);if(!u0)return;const u=getPh('hi-'+id)||u0;cleanupDoc();
+async function udViewer(id){const u0=getPh(id);if(!u0)return;const u=(await hiPh(id))||u0;cleanupDoc();
  $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(udName(u0))}</b>${RO?'<span style="min-width:60px"></span>':`<button class="btn ghost" data-a="udren" data-id="${esc(id)}" style="min-height:40px">Rename</button><button class="btn plain" data-a="udel" data-id="${esc(id)}" style="min-height:40px">Delete</button>`}</header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">Pinch to zoom. Stored in the app, so it opens with no signal.</div></div></div>`;
  try{const vc=$('vc');vc.innerHTML='';
-  if(udIsPdf(u)&&window.pdfjsLib){const b64=u.slice(u.indexOf(',')+1);const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  if(udIsPdf(u)&&(window.pdfjsLib||(await window.needScript("pdf.min.js")&&window.pdfjsLib))){const b64=u.slice(u.indexOf(',')+1);const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const cssW=Math.min(window.innerWidth-20,900);const scale=Math.min(3.2,(cssW*dpr*1.6)/base.width);const vp=pg.getViewport({scale});
     const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);vc.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
@@ -1024,7 +1041,7 @@ function buildTC(){
   sunLoc:n=>wx[lastOf(n)]||[17.385,78.487],pharm:Array.isArray(M.pharm)?M.pharm:pk.map(k=>[sites[k].n,sites[k].n]),tips:Array.isArray(M.tips)?M.tips.map(String):[],
   docGroups:uniq(DOCS.map(d=>d.grp)),bookCats:uniq(BOOK.map(b=>b.cat)),currency:String(M.currency||'INR'),kid:M.kid||''};
  if(D.extras&&typeof D.extras==='object'){const o=D.extras;try{XT=Object.assign(XT,{kid:o.kid||XT.kid,deads:Array.isArray(o.deads)?o.deads:[],hosp:Array.isArray(o.hosp)?o.hosp:[],places:Array.isArray(o.places)?o.places.map(([a,q])=>[new RegExp(a,'i'),q]):[]})}catch(e){}}
- if(M.design&&M.design.css&&/^[\w.-]+\.css$/.test(String(M.design.css))){try{lsSet('mt_css_'+TID,String(M.design.css));if(!document.getElementById('tripcss')){const l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=String(M.design.css);document.head.appendChild(l)}}catch(e){}}
+ if(M.design&&M.design.css&&/^[\w.-]+\.css$/.test(String(M.design.css))){try{lsSet('mt_css_'+TID,String(M.design.css));if(!document.getElementById('tripcss')&&!document.documentElement.dataset.planner){const l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=String(M.design.css);document.head.appendChild(l)}}catch(e){}}
  if(M.design&&M.design.skin)document.documentElement.setAttribute('data-skin',String(M.design.skin).replace(/[^\w-]/g,''))}
 
 /* ================= family (from My Trips): child name, shared ID documents ================= */
@@ -1037,7 +1054,7 @@ function famDocs(){try{if(IS_AN)return'';const ids=Object.keys(FAMPH).filter(k=>
 async function famViewer(id){const u=FAMPH[id];if(!u)return;cleanupDoc();
  $('layer').innerHTML=`<div class="viewer"><header><button class="btn ghost" data-a="closedoc" style="min-height:40px">Close</button><b>${esc(udName(u))}</b><span style="min-width:60px"></span></header><div class="pg"><div class="vc" id="vc"><div class="hint">Opening…</div></div><div class="hint">From your family documents in My Trips. Opens with no signal.</div></div></div>`;
  try{const vc=$('vc');vc.innerHTML='';
-  if(udIsPdf(u)&&window.pdfjsLib){const b64=u.slice(u.indexOf(',')+1),bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  if(udIsPdf(u)&&(window.pdfjsLib||(await window.needScript("pdf.min.js")&&window.pdfjsLib))){const b64=u.slice(u.indexOf(',')+1),bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const cssW=Math.min(window.innerWidth-20,900);const scale=Math.min(3.2,(cssW*dpr*1.6)/base.width);const vp=pg.getViewport({scale});
     const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);vc.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
@@ -1079,18 +1096,18 @@ function whoPaid(ex){try{const by={};ex.forEach(e=>{if(e.pb)by[e.pb]=(by[e.pb]||
 
 /* ================= Memories: completed trips ================= */
 function doneSet(){const dn=new Set(ST.done);for(const kk in ST.syn.chk)if(kk.startsWith('a_')){const id0=kk.slice(2);ST.syn.chk[kk]?dn.add(id0):dn.delete(id0)}return dn}
-function memPhotos(){const out=[];DAYS.forEach(d=>{const cv=getPh('cover-'+d.n);if(cv)out.push({id:'cover-'+d.n,n:d.n,cap:d.title,src:getPh('hi-cover-'+d.n)||cv});
- itemsFor(d.n).forEach(it=>{const p=getPh(it.id);if(p)out.push({id:it.id,n:d.n,cap:it.t+' · '+it.x,src:getPh('hi-'+it.id)||p})})});return out}
+function memPhotos(){const out=[];DAYS.forEach(d=>{const cv=getPh('cover-'+d.n);if(cv)out.push({id:'cover-'+d.n,n:d.n,cap:d.title,src:cv});
+ itemsFor(d.n).forEach(it=>{const p=getPh(it.id);if(p)out.push({id:it.id,n:d.n,cap:it.t+' · '+it.x,src:p})})});return out}
 function viewMem(){const P=memPhotos(),dn=doneSet();let tot=0,don=0;DAYS.forEach(d=>{const its=itemsFor(d.n);tot+=its.length;don+=its.filter(i=>dn.has(i.id)).length});
  const paid=BOOK.reduce((a,b)=>a+(+b.amt||0),0),spent=expList().reduce((a,b)=>a+b.a,0),fl=flightsAll().length,fe=ferriesAll().length,pl=Object.keys(TC.sites).length;
- const col=P.slice(0,5);const art=col.length?`<div class="mcol n${col.length}">${col.map(p=>`<img src="${p.src}" alt="" data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}">`).join('')}</div>`:`<div class="art">${SC[TC.heroScene]||SC.sunset||''}</div>`;
+ const col=P.slice(0,5);const art=col.length?`<div class="mcol n${col.length}">${col.map(p=>`<img src="${pic(p.src,1000)}" alt="" data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}">`).join('')}</div>`:`<div class="art">${SC[TC.heroScene]||SC.sunset||''}</div>`;
  let h=`${back()}<div class="top"><div><div class="eyebrow">${esc(TC.range)}</div><h1>${esc(TC.title)}</h1></div><span class="pill mint">Completed</span></div>${stat()}
  <div class="memhero">${art}</div>
  <div class="mstats">${[[DAYS.length,'days'],[P.length,'photos'],[don+'/'+tot,'done'],[pl,'places'],[fl,'flights'],[fe,'ferries']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div>
  <div class="mbtns">${P.length?'<button class="btn" data-a="play">▶ Play memories</button>':''}<button class="btn ghost" data-a="book1">Trip book</button>${RO?'<button class="btn plain" data-a="memedit">Edit trip</button>':''}</div>`;
  if(TC.kmis&&DAYS.some(d=>TC.kmis[d.n]))h+=`<section class="card mlog"><div class="eyebrow" style="margin-bottom:6px">${esc(KN0())}’s adventure log</div>${DAYS.map(d=>{const its=itemsFor(d.n),k=its.filter(i=>dn.has(i.id)).length,st=its.length?Math.round(5*k/its.length):0;return `<div class="rowx"><div><small>${esc(dow(d))}</small><br>${esc(TC.kmis[d.n]||'')}</div><span class="mst" aria-label="${st} of 5 stars">${'★'.repeat(st)}${'☆'.repeat(5-st)}</span></div>`}).join('')}</section>`;
  DAYS.forEach(d=>{const ph=P.filter(p=>p.n===d.n);h+=`<section class="mday"><div class="mdh"><div><small>${esc(dow(d))}</small><b>${esc(d.title)}</b></div><button class="btn plain" data-go="${d.n}">Open day</button></div>
-  ${ph.length?`<div class="mstrip">${ph.map(p=>`<figure data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}"><img src="${p.src}" alt="" loading="lazy"><figcaption>${esc(p.cap.slice(0,70))}</figcaption></figure>`).join('')}</div>`:`<p class="route" style="margin:4px 0 0">No photos this day.</p>`}</section>`});
+  ${ph.length?`<div class="mstrip">${ph.map(p=>`<figure data-mph="${esc(p.id)}" data-cap="${esc(p.cap.slice(0,80))}"><img src="${pic(p.src,520)}" alt="" loading="lazy"><figcaption>${esc(p.cap.slice(0,70))}</figcaption></figure>`).join('')}</div>`:`<p class="route" style="margin:4px 0 0">No photos this day.</p>`}</section>`});
  h+=`<div class="card" style="margin-top:14px;display:flex;justify-content:space-between;gap:8px"><b>Spent on the trip</b><span class="amt">${inr(paid+spent)}</span></div><p class="route" style="text-align:center;margin:16px 0 4px">${RO?'Read-only memories. Turn on Edit in Settings to change anything.':'Editing is on for this completed trip.'}</p>`;
  $('pane').innerHTML=h;status()}
 let SHOW=null;
@@ -1099,7 +1116,7 @@ function memShow(start){const P=memPhotos();if(!P.length)return;closeShow();SHOW
  try{if(sndOn()){const k=TC.kday[P[0].n];if(k)kSnd(k,true)}}catch(e){}
  showGo(SHOW.i)}
 function showGo(i){if(!SHOW)return;const P=SHOW.P;if(i<0)i=0;if(i>=P.length){closeShow();return}SHOW.i=i;const p=P[i],im=$('msimg');if(!im)return;
- im.classList.remove('kb1','kb2');void im.offsetWidth;im.src=getPh('hi-'+p.id)||p.src;im.classList.add(i%2?'kb2':'kb1');
+ im.classList.remove('kb1','kb2');void im.offsetWidth;im.src=pic(p.src,1600).split('"')[0]===BLANK?p.src:pic(p.src,1600).split('"')[0];im.classList.add(i%2?'kb2':'kb1');hiPh(p.id).then(h=>{if(!h)return;const pre=new Image();pre.src=h;(pre.decode?pre.decode():Promise.resolve()).then(()=>{if(SHOW.i===i&&$('msimg')===im)im.src=h}).catch(()=>{})});
  const d=dayOf(p.n);$('mscap').innerHTML=`<small>${esc(d?dow(d):'')}</small>${esc(p.cap)}`;
  P.forEach((_,j)=>{const b=$('mb'+j);if(b){b.style.transition='none';b.style.width=j<i?'100%':'0%'}});
  const b=$('mb'+i);if(b){void b.offsetWidth;b.style.transition=SHOW.pause?'none':'width 4.6s linear';b.style.width=SHOW.pause?'0%':'100%'}
@@ -1111,7 +1128,7 @@ document.addEventListener('keydown',e=>{if(!SHOW)return;if(e.key==='Escape')clos
 function tripBook(){const dn=doneSet();let h=`<div class="tbook" id="tbook"><div class="tbbar"><button class="btn" data-a="prt">Print or save as PDF</button><button class="btn plain" data-a="closedoc">Close</button></div>
  <article class="tbin"><header class="tbcov"><small>${esc(TC.range)}</small><h1>${esc(TC.title)}</h1><p>${esc(TC.route)}</p></header>`;
  DAYS.forEach(d=>{const its=itemsFor(d.n),cv=getPh('cover-'+d.n),ph=its.filter(i=>getPh(i.id));
-  h+=`<section class="tbday"><h2><small>${esc(dow(d))}</small>${esc(d.title)}</h2>${cv?`<img class="tbcv" src="${cv}" alt="">`:''}<ol>${its.map(i=>`<li class="${dn.has(i.id)?'ok':''}"><b>${esc(i.t)}</b> ${esc(i.x)}</li>`).join('')}</ol>${ph.length?`<div class="tbph">${ph.slice(0,6).map(i=>`<figure><img src="${getPh(i.id)}" alt=""><figcaption>${esc(i.t+' · '+i.x.slice(0,60))}</figcaption></figure>`).join('')}</div>`:''}${d.note?`<p class="tbn">${esc(d.note)}</p>`:''}</section>`});
+  h+=`<section class="tbday"><h2><small>${esc(dow(d))}</small>${esc(d.title)}</h2>${cv?`<img class="tbcv" src="${pic(cv,1200)}" alt="">`:''}<ol>${its.map(i=>`<li class="${dn.has(i.id)?'ok':''}"><b>${esc(i.t)}</b> ${esc(i.x)}</li>`).join('')}</ol>${ph.length?`<div class="tbph">${ph.slice(0,6).map(i=>`<figure><img src="${pic(getPh(i.id),600)}" alt=""><figcaption>${esc(i.t+' · '+i.x.slice(0,60))}</figcaption></figure>`).join('')}</div>`:''}${d.note?`<p class="tbn">${esc(d.note)}</p>`:''}</section>`});
  h+=`<footer class="tbft">Made with My Trips</footer></article></div>`;cleanupDoc();$('layer').innerHTML=h}
 
 /* ================= events ================= */
@@ -1208,7 +1225,7 @@ document.addEventListener('click',e=>{
  else if(a==='pvoff'){delete ST.ui.pv;sel=null;save();render('saved')}
  }catch(err){fixed(err);try{render('keep')}catch(x){}}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='exf'||RO)return;
- let a=parseFloat($('exa').value);if(!(a>0))return;const n=ist();const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+ let a=parseFloat($('exa').value);if(!(a>0)){try{$('exa').focus({preventScroll:false})}catch(x){}toast('Enter an amount first');return}const n=ist();const id='e'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
  const doc={a,c:$('exc').value,n:$('exn').value.trim().slice(0,120),d:n.d+' '+MON[n.mo],by:DEV(),at:Date.now()};
  if(!IS_AN){const cur=($('excur')&&$('excur').value)||'INR',pb=$('expb')&&$('expb').value;if(cur!=='INR'){const r=curRate(cur);if(!(r>0)){toast('No exchange rate for '+cur+' yet. Connect once to fetch it.');return}doc.fa=Math.round(a*100)/100;doc.cur=cur;doc.a=Math.round(a*r)}if(pb)doc.pb=pb.slice(0,40);try{lsSet('mt_cur',cur)}catch(x){}}
  ST.syn.exp[id]=doc;queueSet('expenses/'+id,doc);viewMoney();toast('Added')});
@@ -1232,7 +1249,8 @@ async function boot(){
  try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from Roamkin.');return}
  try{const saved=await IDB.get('kv','state');ST=saved||blank()}catch(e){ST=blank()}
  heal();
- try{const all=await IDB.all('ph');for(const k2 in all)if(typeof all[k2]==='string')phMem[k2]=all[k2]}catch(e){}
+ try{const a1=await IDB.range('ph',null,'hi-'),a2=await IDB.range('ph','hi-\uffff',null);for(const all of [a1,a2])for(const k2 in all)if(typeof all[k2]==='string'&&!k2.startsWith('hi-'))phMem[k2]=all[k2]}catch(e){}
+ await thWarm();
  if('serviceWorker'in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
  try{lsSet('mt_last',TID)}catch(e){}
@@ -1276,8 +1294,8 @@ window.__app={get tc(){return TC},get ro(){return RO},get book(){return BOOK},ge
 let atlas,watcher,modern=false,worldIndex=0,gameDay=1
 function initTravel(){
  if(IS_AN||!window.TripArt)return
- if(realAfter()){if(ST.syn.meta.travel)applyPlans();return}
- modern=true
+ if(realAfter()){lsSet('mt_modern_'+TID,'0');const cs=lsGet('mt_css_'+TID,'');if(!document.getElementById('tripcss')&&/^[\w.-]+\.css$/.test(cs)){const l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=cs;document.head.appendChild(l)}if(ST.syn.meta.travel)applyPlans();return}
+ modern=true;lsSet('mt_modern_'+TID,'1')
  document.documentElement.dataset.planner="1";window.fitApp?.();Studio.apply()
  worldIndex=TripArt.world(TID,D.meta)
  const root=document.documentElement
@@ -1286,7 +1304,7 @@ function initTravel(){
  root.style.setProperty('--sun',TripArt.colors[worldIndex][1]);MTP.apply()
  for(const href of ['leaflet.css','travel.css']){
  const link=document.createElement('link');link.rel='stylesheet';link.href=href;document.head.append(link)}
- const custom=document.getElementById('tripcss');if(custom)custom.disabled=true
+ const custom=document.getElementById('tripcss');if(custom)custom.remove()
  applyPlans()
  setInterval(tickPanel,1000)
 }
@@ -1353,7 +1371,7 @@ return `<div class="field"><div id="ticker"></div><div class="ribbon"><button da
 <div class="weather"><div id="conditions">Checking conditions…</div><button data-a="wxrefresh">Refresh</button></div><div id="sea"></div><div id="curve"></div>
 <div class="ribbon"><span>☀ ${hm(rise)}</span><span class="daylight"></span><span>${hm(set)} sunset</span></div>`:''}
 </div><div class="ribbon"><b>Day ${sel} · ${done}/${its.length} done</b><span>${its.filter(x=>getPh(x.id)).length} photos</span></div>
-<div class="film">${its.map((x,k)=>`<button data-ph="${esc(x.id)}" data-q="${esc(x.x)}" aria-label="Photo for ${esc(x.x)}">${getPh(x.id)?'<img src="'+getPh(x.id)+'">': '<b>＋</b>'}<span>${esc(x.t)}</span></button>`).join('')}</div>`
+<div class="film">${its.map((x,k)=>`<button data-ph="${esc(x.id)}" data-q="${esc(x.x)}" aria-label="Photo for ${esc(x.x)}">${getPh(x.id)?'<img src="'+pic(getPh(x.id),240)+'">': '<b>＋</b>'}<span>${esc(x.t)}</span></button>`).join('')}</div>`
 }
 function tickPanel(){
 if(!$('ticker')||document.hidden||$('game'))return
@@ -1375,7 +1393,8 @@ $('curve').innerHTML=`<svg viewBox="0 0 320 82" style="display:block;background:
 
 function stopMap(){if(watcher!=null)navigator.geolocation.clearWatch(watcher);watcher=null;atlas?.remove();atlas=null}
 function mountDay(){
-stopMap();tickPanel();if(!$('atlas')||!window.L||$('game'))return
+stopMap();tickPanel();if(!$('atlas')||$('game'))return
+if(!window.L){window.needScript('leaflet.js').then(ok=>{if(ok&&window.L&&$('atlas')&&!atlas)mountDay()});return}
 let pts=TC.dplace[sel].map(k=>TC.sites[k]),ll=pts.map(p=>[p.la,p.lo])
 let m=atlas=L.map('atlas',{scrollWheelZoom:false,attributionControl:true}).fitBounds(ll,{padding:[32,32],maxZoom:14})
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(m)

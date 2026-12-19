@@ -24,8 +24,8 @@ async def main():
         await A.screenshot(path=f'{SHOTS}/y27_home_bottom.png')
         for tid, skin in TRIPS.items():
             await A.goto(E.url + 'trip.html?t=' + tid); await A.wait_for_selector('nav button', timeout=10000); await A.wait_for_timeout(900)
-            r = await A.evaluate("({skin:document.documentElement.dataset.skin,css:!!document.getElementById('tripcss'),wide:document.documentElement.scrollWidth>innerWidth+1,navb:innerHeight-document.querySelector('nav').getBoundingClientRect().bottom,txt:document.body.innerText.slice(0,4000),mom:document.body.innerHTML.includes('Mother mode')})")
-            chk(f'{tid}: opens in the {skin} design', r['skin'] == skin and r['css'], r['skin'])
+            r = await A.evaluate("({pl:!!document.documentElement.dataset.planner,skin:document.documentElement.dataset.skin,css:!!document.getElementById('tripcss'),wide:document.documentElement.scrollWidth>innerWidth+1,navb:innerHeight-document.querySelector('nav').getBoundingClientRect().bottom,txt:document.body.innerText.slice(0,4000),mom:document.body.innerHTML.includes('Mother mode')})")
+            chk(f'{tid}: opens in the {skin} design', r['skin'] == skin and (r['css'] or r['pl']), r['skin'])
             chk(f'{tid}: content shows', len(r['txt']) > 300 and 'Today' in r['txt'], r['txt'][:120])
             chk(f'{tid}: no sideways scrolling', not r['wide'])
             chk(f'{tid}: bottom bar docked to the edge', abs(r['navb']) <= 1, r['navb'])
@@ -33,7 +33,7 @@ async def main():
             await A.evaluate("document.querySelector('[data-t=today]').click()"); await A.wait_for_timeout(500)
             await A.screenshot(path=f'{SHOTS}/y27_{skin}_day.png')
             await A.evaluate("document.querySelector('[data-a=settings],[data-a=set]')&&document.querySelector('[data-a=settings],[data-a=set]').click()"); await A.wait_for_timeout(300)
-            chk(f'{tid}: no Mother mode switch', not await A.evaluate("document.body.innerHTML.includes('Mother mode')"))
+            chk(f'{tid}: Mother mode stays off unless chosen', not await A.evaluate("document.documentElement.classList.contains('mom')||localStorage.getItem('travel_mom')==='1'"))
             await A.evaluate("document.querySelector('[data-a=close]')&&document.querySelector('[data-a=close]').click()")
         # weekend shelf: pick a weekend
         await A.goto(E.url); await A.wait_for_selector('.mwk'); await A.wait_for_timeout(500)

@@ -14,7 +14,7 @@ def fixture(year):
         book=[],docs=[],todo=[],ess=[],do=[],dont=[])
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+    browser=p.chromium.launch(args=['--no-sandbox','--enable-unsafe-swiftshader'])
     a=browser.new_page(viewport=dict(width=390,height=844),service_workers='block')
     a.set_default_timeout(18000)
     errors=[]

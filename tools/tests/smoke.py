@@ -13,7 +13,7 @@ async def main():
         await pg.wait_for_timeout(500)
         await pg.screenshot(path=SHOTS + '/home1.png', full_page=False)
         t = await pg.evaluate("document.getElementById('mpane').innerText")
-        chk('shelf shows Andaman as completed', 'Imagicaa and the islands' in t and 'Completed' in t, t[:300])
+        chk('shelf shows Andaman as completed', 'imagicaa and the islands' in t.lower() and 'completed' in t.lower(), t[:300])
         for tab in ['pass', 'family', 'kit']:
             await pg.click(f'[data-tab={tab}]'); await pg.wait_for_timeout(300)
             await pg.screenshot(path=SHOTS + f'/home_{tab}.png')

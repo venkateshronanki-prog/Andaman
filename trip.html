@@ -36,7 +36,7 @@ window.fitApp();['resize','orientationchange','pageshow'].forEach(function(e){wi
 <script>
 /* which trip, and its own stylesheet before first paint */
 (function(){try{var t=(new URLSearchParams(location.search).get('t')||'andaman').replace(/[^\w-]/g,'');document.documentElement.setAttribute('data-trip',t);
-if(t!=='andaman'){window.applyPal=function(){var r=document.documentElement;r.removeAttribute('data-pal');r.removeAttribute('data-theme')};window.applyPal();var c=localStorage.getItem('mt_css_'+t);if(c&&/^[\w.-]+\.css$/.test(c)){var l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=c;document.head.appendChild(l)}}}catch(e){}})();
+if(t!=='andaman'){window.applyPal=function(){var r=document.documentElement;r.removeAttribute('data-pal');r.removeAttribute('data-theme')};window.applyPal();var c=localStorage.getItem('mt_css_'+t);if(c&&/^[\w.-]+\.css$/.test(c)&&localStorage.getItem('mt_modern_'+t)!=='1'){var l=document.createElement('link');l.id='tripcss';l.rel='stylesheet';l.href=c;document.head.appendChild(l)}}}catch(e){}})();
 </script>
 
 <link rel="stylesheet" href="studio.css">
@@ -75,8 +75,6 @@ if(t!=='andaman'){window.applyPal=function(){var r=document.documentElement;r.re
 <script src="payload.js"></script>
 <script src="poster.js"></script>
 <script src="scenes.js"></script>
-<script src="pdf.min.js"></script>
-<script src="leaflet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

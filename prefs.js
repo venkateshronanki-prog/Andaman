@@ -42,3 +42,8 @@ if(!window.fitApp){window.fitApp=function(){try{var r=document.documentElement,s
 apply();
 try{if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',apply)}catch(e){}
 })();
+
+/* Load a script only when it is needed (the PDF reader and the map are large and most screens do not use them). */
+window.needScript=window.needScript||(function(){var P={};return function(src){if(P[src])return P[src];P[src]=new Promise(function(ok){var s=document.createElement('script');s.src=src;s.async=true;s.onload=function(){ok(true)};s.onerror=function(){delete P[src];ok(false)};document.head.appendChild(s)});return P[src]}})();
+/* fetch the PDF reader quietly once the page is idle, so documents still open instantly and offline */
+(function(){function idle(){try{window.needScript('pdf.min.js')}catch(e){}}if(document.readyState==='complete')setTimeout(idle,2500);else window.addEventListener('load',function(){setTimeout(idle,2500)})})();

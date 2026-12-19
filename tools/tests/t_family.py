@@ -41,7 +41,7 @@ async def main():
         await A.fill('#pn', 'Priya'); await A.fill('#pd', '1990-03-10'); await A.evaluate("document.querySelector('[data-a=psave]').click()"); await A.wait_for_timeout(400)
         mum = await A.evaluate("document.querySelectorAll('.mperson small')[1].innerText")
         chk('adult age is worked out from date of birth', mum == '36 years old', mum)
-        await A.evaluate("document.querySelector('.mperson.add').click()"); await A.wait_for_timeout(200)
+        await A.evaluate("document.querySelector('.mlink[data-a=person]').click()"); await A.wait_for_timeout(200)
         await A.evaluate("document.querySelector('[data-a=psave]').click()"); await A.wait_for_timeout(200)
         chk('a person needs a name', await A.evaluate("!document.getElementById('pe').hidden"))
         await A.fill('#pn', 'Nani'); await A.select_option('#pr', 'senior'); await A.evaluate("document.querySelector('[data-a=psave]').click()"); await A.wait_for_timeout(400)
@@ -58,8 +58,8 @@ async def main():
         # ---------- kit ----------
         await A.click('[data-tab=kit]'); await A.wait_for_timeout(300)
         n0 = await A.evaluate("document.querySelectorAll('.mkt').length")
-        chk('kit is seeded with 7 lists (no baby list)', n0 == 8, n0)
-        await A.evaluate("document.querySelector('.mkt.add').click()"); await A.wait_for_timeout(200)
+        chk('kit is seeded with 7 lists', n0 == 7, n0)
+        await A.evaluate("document.querySelector('.scenic[data-a=tpl]').click()"); await A.wait_for_timeout(200)
         await A.fill('#tn', 'Goa beach bag'); await A.fill('#ti', 'Towels\nSunscreen\n\nFlip flops'); await A.evaluate("document.querySelector('[data-a=tsave]').click()"); await A.wait_for_timeout(400)
         chk('new kit list saved, blank lines dropped', await A.evaluate("[...document.querySelectorAll('.mkt')].some(e=>e.innerText.includes('Goa beach bag')&&e.innerText.includes('3 items'))"))
         cx = await A.evaluate("document.getElementById('cxo').innerText")
@@ -74,7 +74,7 @@ async def main():
             await A.evaluate("document.querySelector('[data-a=ipick]').click()")
         f = await fc.value; await f.set_files(files=[{'name': 'goa.mytrip', 'mimeType': 'application/octet-stream', 'buffer': open(root + '/goa.mytrip', 'rb').read()}]); await A.wait_for_timeout(2500)
         t = await A.evaluate("document.getElementById('mpane').innerText")
-        chk('imported trip shows as coming up with a countdown', 'Goa test trip' in t and 'COMING UP' in t.upper(), t[:500])
+        chk('imported trip shows as coming up with a countdown', 'Goa test trip'.upper() in t.upper() and ('COMING UP' in t.upper() or 'UPCOMING' in t.upper()), t[:500])
         # bad file
         await A.evaluate("document.querySelector('[data-a=import]').click()"); await A.wait_for_timeout(200)
         async with A.expect_file_chooser() as fc:
@@ -96,7 +96,7 @@ async def main():
         await B.click('[data-tab=kit]'); await B.wait_for_timeout(200)
         chk('partner phone gets the kit list', 'Goa beach bag' in await B.evaluate("document.querySelector('.mkit').innerText"))
         await B.click('[data-tab=trips]'); await B.wait_for_timeout(200)
-        chk('partner phone gets the imported trip', 'Goa test trip' in await B.evaluate("document.getElementById('mpane').innerText"))
+        chk('partner phone gets the imported trip', 'GOA TEST TRIP' in (await B.evaluate("document.getElementById('mpane').innerText")).upper())
         # ---------- a third phone joins later: it must not overwrite the family with starter data ----------
         Cp = await E.phone(clock=ist(2027, 2, 13, 11, 0))
         await shell(Cp, E.url); await Cp.wait_for_timeout(3000); await Cp.evaluate("__home.pull()"); await Cp.wait_for_timeout(2500)

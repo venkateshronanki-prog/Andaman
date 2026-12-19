@@ -11,7 +11,7 @@ async def main():
             await pg.goto(E.url + 'trip.html?t=coorg-sample'); await pg.wait_for_selector('nav button', timeout=15000); await pg.wait_for_timeout(900)
             await pg.screenshot(path=SHOTS + f'/sample_{name}.png')
             t = await pg.evaluate("document.getElementById('pane').innerText")
-            chk(name+': sample trip opens with its own design', await pg.evaluate("!!document.getElementById('tripcss')&&getComputedStyle(document.body).backgroundColor") , '')
+            chk(name+': sample trip opens with its own design', await pg.evaluate("(!!document.getElementById('tripcss')||[...document.styleSheets].some(s=>(s.href||'').endsWith('travel.css')))&&getComputedStyle(document.body).backgroundColor") , '')
             chk(name+': no errors', not pg.errs, pg.errs)
             if name=='live':
                 chk('live: Now card present', await pg.evaluate("!!document.getElementById('nowc')"), t[:300])

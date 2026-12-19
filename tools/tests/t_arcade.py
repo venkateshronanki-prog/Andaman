@@ -1,7 +1,7 @@
 """Play all five challenges using synthetic days on a local server, no household data."""
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+    browser=p.chromium.launch(args=['--no-sandbox','--enable-unsafe-swiftshader'])
     a=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
     errors=[]
     a.on('pageerror',lambda e:errors.append(str(e)))

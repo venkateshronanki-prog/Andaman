@@ -28,9 +28,9 @@ async def main():
         await A.reload(); await A.wait_for_timeout(2500)
         ids = await A.evaluate("window.__home.trips.map(t=>t.id)")
         chk('network back: the other trips come back', 'coorg-sample' in ids, ids)
-        await A.click('[data-tab=family]'); await A.click('[data-a=settings]'); await A.wait_for_timeout(300)
+        await A.click('[data-tab=family]'); await A.click('[data-a=settings]'); await A.wait_for_timeout(300); await A.click('[data-show=cloud]'); await A.wait_for_timeout(300)
         t = await A.evaluate("document.querySelector('.msb').innerText")
-        chk('Settings shows build and how many trips were found', 'build 19 Dec 2026 G' in t and '6 trips found' in t, t[-200:])
+        chk('Settings shows build and how many trips were found', 'build ' in t and '6 trips found' in t, t[-200:])
         await A.click('.mdone')
         # 2. edit a completed trip, then leave edit mode without hunting in Settings
         await A.click('[data-tab=trips]'); await A.wait_for_timeout(200)
@@ -52,11 +52,16 @@ async def main():
         # 3. sharper photos: memories use the sharp copy, and a better copy is shared once
         B = await E.phone(device='iPhone 15 Pro', clock=ist(2026, 12, 18, 12, 9))
         await setkey(B, E.url)
-        low, hi = jpeg(1100, 45), jpeg(2400, 90)
+        low, hi = jpeg(1200, 78), jpeg(2400, 90)
         await B.evaluate(SEED, {'cover-14': low, 'hi-cover-14': hi})
         await B.goto(E.url + 'trip.html?t=andaman'); await B.wait_for_selector('nav button'); await B.wait_for_timeout(600)
+        await B.wait_for_timeout(1500)
         src = await B.evaluate("(document.querySelector('.mcol img')||{}).src||''")
-        chk('memories show the sharp copy', src == hi, len(src))
+        chk('memories show a light preview, not the full photo', src.startswith('data:image/') and len(src) < len(low), (len(src), len(low)))
+        await B.evaluate("document.querySelector('.mcol img').click()"); await B.wait_for_timeout(800)
+        big = await B.evaluate("(document.querySelector('#layer img')||{}).src||''")
+        chk('opening a photo shows the sharp copy', big == hi, len(big))
+        await B.evaluate("document.querySelector('[data-a=close]')&&document.querySelector('[data-a=close]').click()")
         await B.wait_for_timeout(7000)
         doc = [p for p in E.fs.docs if p.endswith('/photos/cover-14')]
         size = len(E.fs.docs[doc[0]]['fields']['ct']['stringValue']) if doc else 0

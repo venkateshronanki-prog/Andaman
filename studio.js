@@ -38,20 +38,16 @@ window.Studio=(()=>{
  function motion(){return !MTP.reduceMotion()&&root.dataset.motion!=='off'}
  function animate(el,reverse=false){
   if(!el||!motion()||!el.animate||el.matches('#mpane,#pane'))return
-  el.animate([{opacity:.68},{opacity:1}],{duration:190,easing:'ease-out'})
+  el.animate([{opacity:.86,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'})
  }
- let current=null,route=null,leaving=false,unlock
- let pending
- function release(){
-  clearTimeout(unlock);leaving=false
-  const next=pending;pending=null
-  if(next)queueMicrotask(()=>{if(next.isConnected&&!next.closest('[hidden]'))next.click()})
- }
- // Some embedded browsers ignore traversals. Never leave controls locked.
+ let current=null,route=null
+ // The screen changes first; history is tidied afterwards and its echo is ignored.
+ // (Waiting for the browser's history before reacting held taps back for up to a second on iPhone.)
+ let quiet=0,quietTimer
+ const leaving=false
+ function release(){}
  function traverse(delta=-1){
-  if(leaving)return
-  leaving=true
-  unlock=setTimeout(release,900)
+  quiet++;clearTimeout(quietTimer);quietTimer=setTimeout(()=>{quiet=0},1200)
   history.go(delta)
  }
  function restoreDesign(){
@@ -75,7 +71,6 @@ window.Studio=(()=>{
   else if(!history.state?.page)history.replaceState({page:get()},'')
  }
  function navigate(page){
-  if(leaving)return false
   if(!route||current||!active()||page===route.get())return
   const {first,get}=route
   if(page===first&&history.state?.secondary){traverse();return}
@@ -83,19 +78,12 @@ window.Studio=(()=>{
   else history.replaceState({page,secondary:history.state?.secondary},'')
  }
  function returnTab(){
-  if(leaving)return true
   if(!route||current||route.get()===route.first)return false
-  if(history.state?.secondary){traverse()}
-  else{history.replaceState({page:route.first},'');route.set(route.first)}
+  const sec=history.state?.secondary
+  route.set(route.first);animate(document.querySelector(home?'#mpane':'#pane'),true)
+  if(sec)traverse();else history.replaceState({page:route.first},'')
   return true
  }
- // Only serialize actions which add history entries. Preserve the latest tap.
- document.addEventListener('click',e=>{
-  if(!active()||!leaving)return
-  const control=e.target.closest('#mnav button,#nav button,[data-a=settings],[data-show],.mdone,.shdone,.prefBack')
-  if(!control)return
-  pending=control;e.preventDefault();e.stopImmediatePropagation()
- },true)
  function setup(body,close,initial=''){
   const sheet=body.parentNode,head=sheet.querySelector('h2')
   sheet.classList.add('studio')
@@ -139,9 +127,9 @@ window.Studio=(()=>{
   })
  }
  function backSheet(){
-  if(!current||leaving)return
+  if(!current)return
   if(current.body.dataset.section&&current.body.isConnected){
-   traverse()
+   current.show('',true);traverse()
   }else current.close()
  }
  function dismiss(){
@@ -150,8 +138,8 @@ window.Studio=(()=>{
   if(history.state?.prefs){traverse(history.state.prefs==="menu"?-1:-2)}
  }
  addEventListener('popstate',e=>{
-  release()
   resetSwipe()
+  if(quiet>0){quiet--;return}
   if(!current){
    if(e.state?.prefs){history.replaceState({page:route?.get(),secondary:e.state.secondary},'');return}
    if(e.state?.page&&route&&e.state.page!==route.get()){

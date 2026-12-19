@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-roamkin-5';
-const BUILD='Roamkin · build 19 Dec 2026 G';
+const CACHE='mt-roamkin-6';
+const BUILD='Roamkin · build 19 Dec 2026 H';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -166,9 +166,16 @@ async function loadRepoTrips(net){const out=[];let L=null;
   try{if(def){def.id=def.id||id;if(e.css&&def.meta){def.meta.design=Object.assign({},def.meta.design||{},{css:e.css})}const s=summarise(def,'repo');if(s){if(e.sample)s.sample=1;out.push(s)}}}catch(x){}}
  return out}
 async function loadImported(){const out=[];for(const def of F.trips.list){if(!def||typeof def!=='object')continue;try{const s=summarise(def,'import');if(s){out.push(s);await dset('mytrips','kv','tripdef:'+s.id,await seal(def))}}catch(e){}}return out}
+/* small previews for the trip cards: full photos as text in the page made the home screen slow and could run the phone out of memory */
+const THH=new Map();
+function thk(src,max){let h=0;const n=src.length,st=Math.max(1,(n/97)|0);for(let i=23;i<n;i+=st)h=(h*31+src.charCodeAt(i))|0;return max+'-'+n+'-'+(h>>>0).toString(36)}
+async function thumbOf(src,max){try{if(!src||!src.startsWith('data:image/')||src.length<90000)return src;const k=thk(src,max);if(THH.has(k))return THH.get(k);
+ const c=await dget('mytrips','kv','th:'+k);if(typeof c==='string'&&c.startsWith('data:image/')){THH.set(k,c);return c}
+ const im=new Image();im.decoding='async';im.src=src;await TO(im.decode(),6000);if(!im.naturalWidth)return src;const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*sc);cv.height=Math.round(im.naturalHeight*sc);
+ const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,cv.width,cv.height);const u=cv.toDataURL('image/jpeg',.84);THH.set(k,u);dset('mytrips','kv','th:'+k,u);return u}catch(e){return src}}
 async function tripLocal(t){const o={photos:0,collage:[],spent:0,done:0,total:0,chk:{},state:null};
  try{if(!(await dexists(t.db)))return o;const keys=(await dkeys(t.db,'ph')).filter(k=>!k.startsWith('hi-')&&!k.startsWith('ud-'));o.photos=keys.length;
-  const pick=keys.filter(k=>k.startsWith('cover-')).concat(keys.filter(k=>!k.startsWith('cover-'))).slice(0,4);for(const k of pick){const v=(await dget(t.db,'ph','hi-'+k))||(await dget(t.db,'ph',k));if(typeof v==='string')o.collage.push({id:k,src:v})}
+  const pick=keys.filter(k=>k.startsWith('cover-')).concat(keys.filter(k=>!k.startsWith('cover-'))).slice(0,4);for(const k of pick){const v=await dget(t.db,'ph',k);if(typeof v==='string')o.collage.push({id:k,src:await thumbOf(v,900)})}
   const st=await dget(t.db,'kv','state');if(st&&st.syn){o.state=st;for(const id in(st.syn.exp||{}))o.spent+=+st.syn.exp[id].a||0;o.chk=st.syn.chk||{}}
   const all=new Set();t.days.forEach(d=>d.its.forEach(i=>all.add(i.id)));o.total=all.size;let dn=new Set(st&&Array.isArray(st.done)?st.done:[]);for(const k in o.chk)if(k.startsWith('a_')){o.chk[k]?dn.add(k.slice(2)):dn.delete(k.slice(2))}o.done=[...dn].filter(x=>all.has(x)).length}catch(e){}
  return o}
@@ -478,7 +485,7 @@ function vpick(){const name=($('vn').value||'').trim(),owner=$('vo').value,exp=$
 let vurls=[];
 async function vdocView(id){const d=F.vault.docs[id]||{},u=VPH[id];vurls.forEach(x=>URL.revokeObjectURL(x));vurls=[];
  $('mlayer').innerHTML=`<div class="mview"><header><button class="mbtn ghost" data-a="close">Close</button><b>${esc(d.name||'Document')}</b><button class="mbtn plain" data-a="vdel" data-id="${esc(id)}">Delete</button></header><div class="mvc" id="mvc">${u?'<p class="mnote">Opening…</p>':'<p class="mnote">This document has not reached this phone yet. Open the app with a connection on both phones.</p>'}</div><p class="mnote" style="text-align:center">${esc([d.owner,d.exp?'Expires '+fmtD(d.exp):''].filter(Boolean).join(' · '))}</p></div>`;
- if(!u)return;const vc=$('mvc');try{vc.innerHTML='';if(/^data:application\/pdf/i.test(u)&&window.pdfjsLib){const b=atob(u.slice(u.indexOf(',')+1)),bytes=new Uint8Array(b.length);for(let i=0;i<b.length;i++)bytes[i]=b.charCodeAt(i);
+ if(!u)return;const vc=$('mvc');try{vc.innerHTML='';if(/^data:application\/pdf/i.test(u)&&(window.pdfjsLib||(await window.needScript("pdf.min.js")&&window.pdfjsLib))){const b=atob(u.slice(u.indexOf(',')+1)),bytes=new Uint8Array(b.length);for(let i=0;i<b.length;i++)bytes[i]=b.charCodeAt(i);
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';const pdf=await pdfjsLib.getDocument({data:bytes}).promise;const dpr=Math.min(window.devicePixelRatio||2,3);
   for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const base=pg.getViewport({scale:1});const s=Math.min(3,(Math.min(innerWidth-24,900)*dpr*1.4)/base.width);const vp=pg.getViewport({scale:s});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);vc.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
  else{const im=new Image();im.src=u;im.alt='';vc.appendChild(im)}}catch(e){vc.innerHTML='<p class="mnote">Could not open this file.</p>'}}

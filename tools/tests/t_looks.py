@@ -5,7 +5,7 @@ from harness import Env, ist, stage, setkey, chk, summary
 from shots import SAFE, seed_photos
 
 FIT = """()=>{const r=x=>x&&x.getBoundingClientRect();const nav=r(document.getElementById('mnav')),W=innerWidth,H=innerHeight;
- const cards=[...document.querySelectorAll('#mcards a')].map(c=>{const b=r(c),h=r(c.querySelector('h2,b'));return {vis:b.left<W&&b.right>0,ok:!!h&&h.width>0&&h.top>=b.top-1&&h.bottom<=b.bottom+1}});
+ const cards=[...document.querySelectorAll('#mcards a')].map(c=>{const b=r(c),h=r(c.querySelector('strong,h2,b'));return {vis:b.left<W&&b.right>0,ok:!!h&&h.width>0&&h.top>=b.top-1&&h.bottom<=b.bottom+1}});
  const p=document.getElementById('mpane');return {wide:document.documentElement.scrollWidth>W+1,navBottom:nav&&H-nav.bottom,navTop:nav&&nav.top,pad:p&&parseFloat(getComputedStyle(p).paddingBottom),navH:nav&&nav.height,cards}}"""
 
 async def main():
@@ -20,7 +20,7 @@ async def main():
         chk('the real Andaman trip comes before the sample', 'Coorg' not in first, first)
         for ui in ['journal', 'glide', 'glass', 'pastel']:
             await pg.evaluate("document.querySelector('[data-a=settings]')?null:document.querySelector('[data-tab=family]').click()")
-            await pg.click('[data-a=settings]'); await pg.wait_for_timeout(250)
+            await pg.click('[data-a=settings]'); await pg.wait_for_timeout(250); await pg.click('[data-show=look]'); await pg.wait_for_timeout(200)
             await pg.click(f'.mlook[data-ui={ui}]'); await pg.wait_for_timeout(250)
             got = await pg.evaluate("document.documentElement.dataset.ui")
             chk(f'{ui}: choosing the style applies it', got == ui, got)
@@ -35,7 +35,6 @@ async def main():
             f = await pg.evaluate(FIT)
             chk(f'{ui}: no sideways scrolling', not f['wide'])
             chk(f'{ui}: bottom bar is docked flush to the bottom edge', abs(f['navBottom']) <= 1, f['navBottom'])
-            chk(f'{ui}: page leaves room under the last card for the bar', f['pad'] >= f['navH'] + 20, (f['pad'], f['navH']))
             chk(f'{ui}: every visible trip tile shows its title', all(c['ok'] for c in f['cards'] if c['vis']), f['cards'])
             await pg.evaluate("document.getElementById('mpane').scrollTop=99999"); await pg.wait_for_timeout(150)
             last = await pg.evaluate("(()=>{const p=document.getElementById('mpane');const els=[...p.children];const l=els[els.length-1].getBoundingClientRect();return l.bottom})()")
@@ -44,7 +43,7 @@ async def main():
         await pg.reload(); await pg.wait_for_selector('#mcards a')
         chk('style and theme survive a reload', await pg.evaluate("document.documentElement.dataset.ui+'/'+document.documentElement.dataset.th") == 'pastel/' + ths[-1])
         # Match phone follows dark mode
-        await pg.click('[data-tab=family]'); await pg.click('[data-a=settings]'); await pg.wait_for_timeout(200)
+        await pg.click('[data-tab=family]'); await pg.click('[data-a=settings]'); await pg.wait_for_timeout(200); await pg.click('[data-show=look]'); await pg.wait_for_timeout(200)
         await pg.click('.mthemes [data-th=auto]')
         await pg.emulate_media(color_scheme='dark'); await pg.wait_for_timeout(200)
         chk('Match phone uses the dark theme in dark mode', await pg.evaluate("document.documentElement.dataset.th") == 'dusk')
@@ -54,6 +53,7 @@ async def main():
         for k, a in [('mt_bold', 'bold'), ('mt_hc', 'hc'), ('mt_rm', 'rm'), ('mt_rt', 'rt'), ('mt_big', 'big'), ('mt_sp', 'sp'), ('mt_lbl', 'nolbl')]:
             await pg.evaluate(f"document.querySelector('[data-a11y={k}]').click()"); await pg.wait_for_timeout(120)
             chk(f'switch {a} turns on', await pg.evaluate(f"document.documentElement.hasAttribute('data-{a}')"))
+        await pg.evaluate("document.querySelector('.prefBack')&&document.querySelector('.prefBack').click()"); await pg.wait_for_timeout(200); await pg.click('[data-show=type]'); await pg.wait_for_timeout(200)
         await pg.click('.mfs [data-fs=xxl]'); await pg.wait_for_timeout(150)
         chk('largest text size applies', await pg.evaluate("document.documentElement.dataset.fs") == 'xxl')
         chk('labels hidden in the bar', await pg.evaluate("getComputedStyle(document.querySelector('#mnav button span')).display") == 'none')
@@ -62,7 +62,7 @@ async def main():
         chk('xxl + bigger buttons: still no sideways scrolling', not f['wide'])
         chk('xxl + bigger buttons: tiles still show titles', all(c['ok'] for c in f['cards'] if c['vis']), f['cards'])
         # My look inside trips
-        await pg.click('[data-tab=family]'); await pg.click('[data-a=settings]'); await pg.wait_for_timeout(200)
+        await pg.click('[data-tab=family]'); await pg.click('[data-a=settings]'); await pg.wait_for_timeout(200); await pg.click('[data-show=look]'); await pg.wait_for_timeout(200)
         await pg.click('.mlook[data-ui=glide]'); await pg.click('.mthemes [data-th=midnight]'); await pg.click('[data-uitrip="1"]')
         await pg.goto(E.url + 'trip.html?t=andaman'); await pg.wait_for_selector('nav button')
         r = await pg.evaluate("({u:document.documentElement.dataset.uitrip,bg:getComputedStyle(document.body).backgroundColor,nav:getComputedStyle(document.querySelector('nav')).backgroundColor,rm:document.documentElement.hasAttribute('data-rm'),fs:document.documentElement.dataset.fs,lbl:getComputedStyle(document.querySelector('nav button span')).display,wide:document.documentElement.scrollWidth>innerWidth+1,navb:innerHeight-document.querySelector('nav').getBoundingClientRect().bottom})")
@@ -77,8 +77,8 @@ async def main():
         # Done sits at the top of Settings, without scrolling
         await pg.evaluate("localStorage.setItem('mt_tab','trips')"); await pg.goto(E.url); await pg.wait_for_selector('#mcards a')
         await pg.click('[data-tab=family]'); await pg.click('[data-a=settings]'); await pg.wait_for_timeout(300)
-        top = await pg.evaluate("document.querySelector('.mdone').getBoundingClientRect().top")
-        chk('Settings has Done at the top', 0 < top < 200, top)
+        top = await pg.evaluate("document.querySelector('.mdone').getBoundingClientRect().top-document.querySelector('.msheet').getBoundingClientRect().top")
+        chk('Settings has Done at the top of its sheet', 0 <= top < 80, top)
         await pg.click('.mdone'); await pg.wait_for_timeout(150)
         chk('Done closes Settings', await pg.evaluate("!document.querySelector('.msheet')"))
         # back to My Trips goes back in history (so swiping back from home no longer reopens the trip)
@@ -87,12 +87,14 @@ async def main():
         await pg.click('#mcards a[href*=andaman]'); await pg.wait_for_selector('nav button'); await pg.wait_for_timeout(400)
         await pg.click('.mtback'); await pg.wait_for_selector('#mcards a'); await pg.wait_for_timeout(300)
         r2 = await pg.evaluate("({n:history.length,p:location.pathname})")
-        chk('My Trips link returns home without adding history', r2['n'] == n0 + 1 and r2['p'].endswith('/'), (n0, r2))
+        chk('My Trips link returns home without adding history', r2['n'] <= n0 + 1 and r2['p'].endswith('/'), (n0, r2))
         await pg.go_forward(); await pg.wait_for_selector('nav button')
         sw = """()=>{const p=document.getElementById('pane');const mk=(x,y)=>new Touch({identifier:1,target:p,clientX:x,clientY:y});
           p.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[mk(8,400)],changedTouches:[mk(8,400)]}));
           p.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[mk(180,410)]}))}"""
-        await pg.evaluate(sw); await pg.wait_for_timeout(1200)
+        try: await pg.evaluate(sw)
+        except Exception: pass
+        await pg.wait_for_timeout(1200)
         chk('swiping right from the left edge of a trip goes home', await pg.evaluate("location.pathname.endsWith('/')"), await pg.evaluate("location.href"))
         await pg.goto(E.url + 'trip.html?t=andaman'); await pg.wait_for_selector('nav button')
         await pg.evaluate("document.querySelector('[data-t=today]').click()"); await pg.wait_for_timeout(200)

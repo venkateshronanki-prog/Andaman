@@ -101,3 +101,8 @@ html:not([data-uitrip]) #app #nav button[aria-selected=true]{color:var(--tripink
 #pane .tripBanner small{max-width:70%}
 #pane .tripBanner strong{padding-top:4px}
 @media(max-width:375px){#pane .bookSpread .chip{min-width:44px;flex-basis:44px}.agendaTools .acts{gap:4px}}
+/* Trip pages keep their light paper palette even when the phone is in dark mode: restore every light token so dark-mode values cannot leak onto light cards. */
+html:root:not([data-uitrip]):not(.kn) body{--sky:#DCEFF8;--sky-s:#2F6F9E;--mint:#D8F1E4;--mint-s:#2A7A58;--peach:#FFE4D6;--peach-s:#B0573A;--lav:#E9E2F8;--lav-s:#6A52A8;--butter:#FFF3C9;--butter-s:#85690F;--rose:#FADCE0;--rose-s:#A5485A;--ok:#2A7A58;--warn:#85690F;--bad:#A5485A;--hi:rgba(255,255,255,.72);--glass:rgba(255,255,255,.58);--shadow:0 6px 20px rgba(31,58,74,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):where(:not([data-uitrip]):not(.kn)) .now .nx{background:rgba(255,255,255,.55)}}
+.weather{color:var(--tripink)}
+#sea:not(:empty),#curve{color:var(--tripink)}
