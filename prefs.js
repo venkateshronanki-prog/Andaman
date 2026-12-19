@@ -10,15 +10,23 @@ function g(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}catch(e){re
 function s(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function dark(){try{return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}catch(e){return false}}
 function cur(){var u=g('mt_ui','journal');if(!UI[u])u='journal';var t=g('mt_th_'+u,'auto');if(t!=='auto'&&!UI[u].themes[t])t='auto';var eff=t==='auto'?(dark()?UI[u].dark:UI[u].light):t;return{ui:u,th:t,eff:eff}}
-function apply(){try{var r=document.documentElement,c=cur();r.setAttribute('data-ui',c.ui);r.setAttribute('data-th',c.eff);
- var fs=g('an_fs','m');if(fs&&fs!=='m')r.setAttribute('data-fs',fs);else r.removeAttribute('data-fs');
- A11Y.forEach(function(a){if(g(a[0],'0')==='1')r.setAttribute('data-'+a[1],'');else r.removeAttribute('data-'+a[1])});
- if(g('mt_uitrip','0')==='1')r.setAttribute('data-uitrip','1');else r.removeAttribute('data-uitrip');
+var recolorFrame
+function apply(){try{var r=document.documentElement,c=cur();
+ if((r.dataset.page==='home'||r.hasAttribute('data-planner'))&&r.dataset.ui&&
+   (r.dataset.ui!==c.ui||r.dataset.th!==c.eff||r.hasAttribute('data-uitrip')!==(g('mt_uitrip','0')==='1'))){
+  r.setAttribute('data-recolor','')
+  cancelAnimationFrame(recolorFrame)
+  recolorFrame=requestAnimationFrame(function(){recolorFrame=requestAnimationFrame(function(){r.removeAttribute('data-recolor')})})
+ }
+ if(r.dataset.ui!==c.ui)r.dataset.ui=c.ui;if(r.dataset.th!==c.eff)r.dataset.th=c.eff;
+ var fs=g('an_fs','m');if(fs!==r.dataset.fs){if(fs&&fs!=='m')r.setAttribute('data-fs',fs);else r.removeAttribute('data-fs')}
+ A11Y.forEach(function(a){r.toggleAttribute('data-'+a[1],g(a[0],'0')==='1')});
+ if(g('mt_uitrip','0')==='1'){if(!r.hasAttribute('data-uitrip'))r.setAttribute('data-uitrip','1')}else r.removeAttribute('data-uitrip');
  var dk=/ink|midnight|cosmos|ember|aurora|violet|dusk/.test(c.eff);r.style.colorScheme=dk?'dark':'light';
  var bg={orchid:'#f5e9f6',cosmos:'#10152c',fjord:'#e3f2f4',sand:'#f7ecda',paper:'#F5F0E6',sepia:'#F1E6D2',ink:'#14171D',mono:'#EFEFEF',ocean:'#EDF3F5',coral:'#F6EFEA',midnight:'#0E0F11',ember:'#121214',aurora:'#0D1514',violet:'#120F1A',sky:'#E6F0F3',mint:'#E7F2EB',blush:'#F7EAEC',dusk:'#17202A'}[c.eff];
- var m=document.querySelector('meta[name=theme-color]:not([media])');if(document.documentElement.getAttribute('data-page')==='home'||r.hasAttribute('data-uitrip')){if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}m.setAttribute('content',bg)}
+ var m=document.querySelector('meta[name=theme-color]:not([media])');if(document.documentElement.getAttribute('data-page')==='home'||r.hasAttribute('data-uitrip')){if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}if(m.content!==bg)m.content=bg}else if(m&&r.hasAttribute('data-planner')&&!r.classList.contains('kn')){m.content=r.style.getPropertyValue('--tripink')||'#13323F';r.style.colorScheme='light'}
 }catch(e){}}
-window.MTP={UI:UI,A11Y:A11Y,get:g,set:function(k,v){s(k,v);apply()},cur:cur,apply:apply,reduceMotion:function(){return g('mt_rm','0')==='1'||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}};
+window.MTP={UI:UI,A11Y:A11Y,get:g,set:function(k,v){s(k,v);if(!k.startsWith('design_'))apply()},cur:cur,apply:apply,reduceMotion:function(){return g('mt_rm','0')==='1'||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}};
 
 /* iPhone home-screen app: iOS sometimes reports a window shorter than the screen, which leaves a strip under the bottom bar.
    Stretch the page to the real screen height (the trip page has its own copy of this with a manual adjuster). */

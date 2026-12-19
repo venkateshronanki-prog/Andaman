@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-roamkin-4';
+const CACHE='mt-roamkin-5';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -713,7 +713,7 @@ function kSnd(key,full,force){try{
 function kidApply(){try{const r=document.documentElement,I=themeInfo(),sig=I.attr||('amb:'+(I.pk||''));
  if(kidApply.k===sig&&(!!I.attr)===r.classList.contains('kn'))return;
  const first=kidApply.k===undefined;kidApply.k=sig;
- if(!I.attr){if(r.classList.contains('kn')||r.classList.contains('km')||r.classList.contains('kc')){r.classList.remove('kn','km','kc');r.removeAttribute('data-kt');r.style.removeProperty('--ka');r.style.removeProperty('--ma');if(window.applyPal)window.applyPal(curPal())}}
+ if(!I.attr){if(r.classList.contains('kn')||r.classList.contains('km')||r.classList.contains('kc')){r.classList.remove('kn','km','kc');r.removeAttribute('data-kt');r.style.removeProperty('--ka');r.style.removeProperty('--ma');if(window.applyPal)window.applyPal(curPal());if(modern)MTP.apply()}}
  else{kidCss();const T=TH[I.attr];r.classList.add('kn');r.classList.toggle('km',momOn());r.classList.toggle('kc',kidOn()&&momOn());r.setAttribute('data-kt',I.attr);if(T.ka){r.style.setProperty('--ka',T.ka);r.style.setProperty('--ma',T.ma)}else{r.style.removeProperty('--ka');r.style.removeProperty('--ma')}r.setAttribute('data-theme',T.dark?'dark':'light');
   const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',T.bar)}
  kidFx(I);
@@ -1283,7 +1283,7 @@ function initTravel(){
  const root=document.documentElement
  root.style.setProperty('--paper',['#f9d5b6','#ffe1a6','#dedcff','#cde9f8','#e2ebbc'][worldIndex])
  root.style.setProperty('--tripink',TripArt.colors[worldIndex][0])
- root.style.setProperty('--sun',TripArt.colors[worldIndex][1])
+ root.style.setProperty('--sun',TripArt.colors[worldIndex][1]);MTP.apply()
  for(const href of ['leaflet.css','travel.css']){
  const link=document.createElement('link');link.rel='stylesheet';link.href=href;document.head.append(link)}
  const custom=document.getElementById('tripcss');if(custom)custom.disabled=true

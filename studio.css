@@ -148,7 +148,7 @@ html[data-th=sand] #mcards .mini{border-radius:90px 90px 12px 12px}
 html[data-th=fjord] #mcards .travelPoster{border-radius:10px}
 html[data-th=fjord] .metrics>div{border-radius:10px;border-bottom:4px solid var(--m-acc)}
 html[data-th=fjord] #mpane .calTitle h1{letter-spacing:.04em}
-html[data-th=cosmos] :is(#mpane,#pane){background-image:radial-gradient(ellipse at top right,#854cc540,transparent 58%),radial-gradient(#fff3 .8px,transparent 1px);background-size:auto,29px 29px}
+html[data-th=cosmos] #mpane,html[data-th=cosmos][data-uitrip] #pane{background-image:radial-gradient(ellipse at top right,#854cc540,transparent 58%),radial-gradient(#fff3 .8px,transparent 1px);background-size:auto,29px 29px}
 html[data-th=cosmos] .metrics>div{box-shadow:inset 0 1px #fff2,0 0 24px #7844de20;border-radius:28px}
 html[data-th=cosmos] #mcards .travelPoster{box-shadow:0 10px 36px #0004;outline:1px solid #fff3}
 html[data-th=orchid] #mcards .travelPoster{border-radius:35px 9px 35px 9px}
@@ -311,3 +311,47 @@ body .studio :is(.msb,.shb){min-height:0;overflow-y:auto;padding-bottom:calc(var
 /* Keep the bottom edge stationary throughout the opening animation. */
 body .studio:is(.msheet,.sheet){transform-origin:50% 100%;animation-name:settingsReveal}
 @keyframes settingsReveal{from{transform:scale(.985);opacity:.75}to{transform:none;opacity:1}}
+
+/* Keep controls stationary when a palette wraps onto a different number of rows. */
+body .studio:has([data-section=look]){height:min(100%,820px)}
+.studio .mlooks,.studio .mthemes,.studio .mseg{overflow-anchor:none}
+.studio :is(.msb,.shb){overflow-anchor:none}
+html[data-page=home][data-th=dusk] .mbk1{color:var(--m-acc-ink)}
+html[data-planner][data-uitrip][data-th=cosmos] :is(.field,.paperPass){--soft:var(--tripink)}
+/* Use the selected palette for the secondary controls on newer themes too. */
+html[data-planner][data-uitrip]:is([data-th=sand],[data-th=fjord],[data-th=orchid],[data-th=cosmos]){
+ --sky:color-mix(in srgb,var(--accent) 13%,var(--card));--sky-s:var(--accent)
+}
+html[data-planner][data-uitrip][data-th=cosmos]{
+ --mint:#1d4136;--mint-s:#8fddb8;--peach:#4a3329;--peach-s:#f2ae93;--lav:#33305a;--lav-s:#bba8f0;
+ --butter:#453d22;--butter-s:#ead37e;--rose:#472a31;--rose-s:#f0a0b0;--ok:#8fddb8;--warn:#ead37e;--bad:#f0a0b0
+}
+html[data-page=home][data-ui=pastel]:not([data-th=dusk]) #mnav button[aria-selected=false]{color:color-mix(in srgb,var(--m-soft) 78%,var(--m-ink))}
+html[data-page=home][data-ui=pastel]:not([data-th=dusk]) .mbk1{background:linear-gradient(135deg,color-mix(in srgb,var(--m-acc) 82%,black),var(--m-acc))}
+html[data-page=home][data-ui=pastel] .mbk1 :is(span,small){opacity:1}
+html[data-page=home][data-ui=glide][data-th=fjord] #mnav button[aria-selected=true]{color:var(--m-ink);background:var(--focus)}
+html[data-page=home][data-ui=glide][data-th=fjord][data-rt] #mnav{background:var(--m-card)}
+/* Never interpolate a light label through a dark palette change. */
+html[data-recolor] :is(button,a,summary,input,select,textarea){transition:none!important}
+/* Allow enlarged type to wrap inside narrow controls, without moving the dock. */
+html[data-planner] #pane .agenda li{grid-template-columns:minmax(max-content,46px) 36px minmax(0,1fr)}
+@media(max-width:740px){
+ html[data-planner] #pane .agenda li{grid-template-columns:minmax(max-content,42px) 34px minmax(0,1fr)}
+}
+@media(max-width:520px){
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl],[data-sp]) .tripTools :is(.mtback,button){
+  min-width:0;flex:1 1 auto;white-space:normal;text-align:center;padding-inline:5px;gap:2px;overflow-wrap:anywhere;line-height:1.15
+ }
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl]) #nav button span{white-space:normal;overflow-wrap:anywhere;line-height:1.02}
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl]) #app #nav{grid-auto-rows:62px}
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl]) #nav button{gap:1px}
+}
+@media(max-width:410px){
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl],[data-sp]) .tripTools button[data-a=settings]{white-space:nowrap;flex-shrink:0}
+ html[data-planner]:is([data-fs=xl],[data-fs=xxl]) #nav button span{
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:clamp(10px,3.45vw,14px);white-space:nowrap;letter-spacing:0
+ }
+}
+
+html[data-page=home] #mtoast{pointer-events:none}
+html[data-page=home][data-nolbl] #mnav button[aria-selected] span{display:none}

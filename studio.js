@@ -37,11 +37,16 @@ window.Studio=(()=>{
  }
  function motion(){return !MTP.reduceMotion()&&root.dataset.motion!=='off'}
  function animate(el,reverse=false){
-  if(!el||!motion()||!el.animate)return
+  if(!el||!motion()||!el.animate||el.matches('#mpane,#pane'))return
   el.animate([{opacity:.68},{opacity:1}],{duration:190,easing:'ease-out'})
  }
  let current=null,route=null,leaving=false,unlock
- function release(){clearTimeout(unlock);leaving=false}
+ let pending
+ function release(){
+  clearTimeout(unlock);leaving=false
+  const next=pending;pending=null
+  if(next)queueMicrotask(()=>{if(next.isConnected&&!next.closest('[hidden]'))next.click()})
+ }
  // Some embedded browsers ignore traversals. Never leave controls locked.
  function traverse(delta=-1){
   if(leaving)return
@@ -49,7 +54,21 @@ window.Studio=(()=>{
   unlock=setTimeout(release,900)
   history.go(delta)
  }
- addEventListener('pageshow',release)
+ function restoreDesign(){
+  if(!active())return
+  MTP.apply();apply()
+  if(current?.body.isConnected){
+   current.body.dispatchEvent(new Event('designrestore'))
+   for(const input of current.body.querySelectorAll('[data-a11y]'))input.checked=MTP.get(input.dataset.a11y,'0')==='1'
+   for(const button of current.body.querySelectorAll('button[data-fs]'))button.setAttribute('aria-pressed',String(button.dataset.fs===MTP.get('an_fs','m')))
+   for(const b of current.body.querySelectorAll('[data-option],[data-palette]')){
+    const selected=b.dataset.option?root.dataset[b.dataset.option]===b.dataset.val:b.dataset.palette===MTP.get('mt_uitrip','0')
+    b.setAttribute('aria-pressed',String(selected))
+   }
+  }
+ }
+ addEventListener('pageshow',e=>{release();if(e.persisted)restoreDesign()})
+ addEventListener('storage',e=>{if(/^(mt_(ui|th_|uitrip|big|lbl|hc|bold|rm|sp|rt)|design_|an_fs)/.test(e.key))restoreDesign()})
  function bindTabs(first,get,set){
   route={first,get,set}
   if(history.state?.prefs)history.replaceState({page:get(),secondary:history.state.secondary},'')
@@ -70,7 +89,13 @@ window.Studio=(()=>{
   else{history.replaceState({page:route.first},'');route.set(route.first)}
   return true
  }
- document.addEventListener("click",e=>{if(active()&&leaving){e.preventDefault();e.stopImmediatePropagation()}},true)
+ // Only serialize actions which add history entries. Preserve the latest tap.
+ document.addEventListener('click',e=>{
+  if(!active()||!leaving)return
+  const control=e.target.closest('#mnav button,#nav button,[data-a=settings],[data-show],.mdone,.shdone,.prefBack')
+  if(!control)return
+  pending=control;e.preventDefault();e.stopImmediatePropagation()
+ },true)
  function setup(body,close,initial=''){
   const sheet=body.parentNode,head=sheet.querySelector('h2')
   sheet.classList.add('studio')
@@ -79,12 +104,19 @@ window.Studio=(()=>{
   menu.innerHTML=panels.map(p=>`<button data-show="${p.dataset.panel}"><i>${icon(p.dataset.panel)}</i><span><b>${p.dataset.label}</b><small>${p.dataset.note}</small></span>${icon('next')}</button>`).join('')
   body.querySelector('.prefHub').append(menu)
   const back=document.createElement('button');back.className='prefBack';back.setAttribute('aria-label','Back to settings');back.innerHTML=icon('back');head.before(back)
+  function summary(){
+   const c=MTP.cur(),ui=MTP.UI[c.ui]
+   body.querySelector('.prefHero b').textContent=ui.name
+   body.querySelector('.prefHero span').textContent=ui.themes[c.eff]+' · '+root.dataset.layout
+  }
+  if(home)body.addEventListener('designrestore',summary)
   const show=(id,reverse=false)=>{
    const selected=panels.find(p=>p.dataset.panel===id)
    body.querySelector('.prefHub').hidden=!!selected
    panels.forEach(p=>p.hidden=p!==selected)
    back.hidden=!selected;head.textContent=selected?.dataset.label||'Settings'
    body.dataset.section=selected?.dataset.panel||''
+   if(home&&!selected)summary()
    body.scrollTop=0;animate(selected||menu,reverse)
   }
   current={body,close,show}
@@ -95,6 +127,7 @@ window.Studio=(()=>{
    const b=e.target.closest('button')
    if(!b)return
    if(b.dataset.show){history.pushState({...history.state,prefs:b.dataset.show},'');show(b.dataset.show);back.focus({preventScroll:true})}
+   if(b.getAttribute('aria-pressed')==='true')return
    if(b.dataset.palette){
     MTP.set('mt_uitrip',b.dataset.palette)
     b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))

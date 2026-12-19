@@ -46,6 +46,42 @@ with sync_playwright() as p:
     a.go_forward()
     assert not a.locator('.studio').count()
     a.go_back()
+    # Change looks through the actual controls. Keep the pane, live fields and header stable.
+    a.evaluate("MTP.set('mt_rm','1')")
+    a.click('.mgear')
+    a.click('[data-show=look]')
+    result=a.evaluate("""()=>{
+      const first=document.querySelector('.lead'), looks=document.querySelector('.mlooks')
+      const heights=[]
+      for(const [ui,style] of Object.entries(MTP.UI)){
+        looks.querySelector('[data-ui='+ui+']').click()
+        for(const theme of Object.keys(style.themes)){
+          const chip=document.querySelector('button[data-th='+theme+']')
+          chip.click()
+          if(!chip.isConnected||chip.getAttribute('aria-pressed')!=='true'||document.documentElement.dataset.th!==theme)return false
+        }
+        heights.push(document.querySelector('.mshh').getBoundingClientRect().top)
+      }
+      return first.isConnected&&looks.isConnected&&Math.max(...heights)-Math.min(...heights)<1
+    }""")
+    assert result
+    a.click('.prefBack')
+    a.wait_for_selector('.prefIndex')
+    assert 'Dusk' in a.locator('.prefHero span').text_content()
+    a.click('.mdone')
+    a.wait_for_timeout(200)
+    a.evaluate("""()=>{for(const key of ['family','trips','pass','kit'])
+        document.querySelector('#mnav [data-tab='+key+']').click()}""")
+    a.wait_for_selector('#mnav [data-tab=kit][aria-selected=true]')
+    a.fill('#cxa','1275')
+    a.click('.mgear')
+    a.click('[data-show=look]')
+    a.click('button[data-th=sky]')
+    assert a.input_value('#cxa')=='1275'
+    a.click('.mdone')
+    a.wait_for_timeout(200)
+    a.click('#mnav [data-tab=trips]')
+    a.wait_for_selector('.lead')
     for width,height in [(320,568),(390,844),(844,390),(834,1194),(1024,1366),(1366,1024)]:
         a.set_viewport_size(dict(width=width,height=height))
         a.evaluate("MTP.set('mt_ui','pastel');MTP.set('an_fs','xxl');MTP.set('mt_rm','1')")
@@ -63,9 +99,14 @@ with sync_playwright() as p:
     a.wait_for_selector('.play3')
     assert not a.locator('#atlas').count()
     assert a.locator('.chip').count()==2
+    a.set_viewport_size(dict(width=320,height=568))
+    a.evaluate("MTP.set('mt_uitrip','1');MTP.set('an_fs','xxl');MTP.set('mt_sp','1')")
     for tab in ('today','trip','book','list','money'):
         a.click('#nav [data-t='+tab+']')
         assert a.locator('.tripTools [data-a=settings]').is_visible()
+        assert a.locator('.tripTools').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    a.evaluate("MTP.set('mt_uitrip','0');MTP.set('an_fs','m');MTP.set('mt_sp','0')")
+    a.set_viewport_size(dict(width=390,height=844))
     a.click('#nav [data-t=today]')
     a.click('.tripTools [data-a=settings]')
     for action in ('checkin','guide','play3','kidsw','momsw','ksnd','kfx','locsw','fitreset','reload','lock'):
