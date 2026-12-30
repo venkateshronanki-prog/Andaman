@@ -90,3 +90,32 @@ window.MTUpdate=(function(){
  var css=document.createElement('style');css.textContent='.updBar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:9000;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;border-radius:18px;background:#2B1B54;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.28);max-width:520px;margin:0 auto;animation:updIn .3s cubic-bezier(.2,.8,.2,1) both}.updBar span{flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.updBar small{opacity:.75;font-size:12px}.updBar button{border:0;border-radius:12px;padding:10px 16px;font:600 14px/1 inherit;background:#FFD27A;color:#2B1B54}.updBar button:disabled{opacity:.8}.updBar button.x{background:transparent;color:#fff;padding:8px;opacity:.7}@keyframes updIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}';
  (document.head||document.documentElement).appendChild(css);
  return {check:check,install:install}})();
+/* iPhone home-screen app on newer iOS: the page is laid out shorter than the screen and a strip at the bottom
+   is left that the page cannot place anything in (WebKit bug 313800). We detect that strip, sit the bottom bar
+   flush on it, and paint the strip in the bar's own colour so the bar reaches the bottom edge like a native tab bar. */
+(function(){
+ function probe(){var p=document.createElement('div');p.style.cssText='position:fixed;top:0;bottom:0;left:0;width:1px;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';document.body.appendChild(p);
+  var h=p.getBoundingClientRect().height,t=parseFloat(getComputedStyle(p).paddingTop)||0;p.remove();return {h:h,sat:t}}
+ function navColour(){var n=document.querySelector('#app #nav');if(n){var c=getComputedStyle(n,'::before').backgroundColor;if(c&&c!=='rgba(0, 0, 0, 0)'&&c!=='transparent')return c;c=getComputedStyle(n).backgroundColor;if(c&&c!=='rgba(0, 0, 0, 0)')return c}
+  var m=document.getElementById('mnav');if(m){var b=getComputedStyle(m).backgroundColor;if(b&&b!=='rgba(0, 0, 0, 0)')return b}return ''}
+ function paint(){var r=document.documentElement;if(!r.classList.contains('strip'))return;var c=navColour();if(c)r.style.backgroundColor=c}
+ function check(){try{var r=document.documentElement;if(!document.body)return;
+  var sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var t=null;try{t=localStorage.getItem('mt_test_strip')}catch(e){}
+  var port=window.innerWidth<window.innerHeight,m=probe(),sat=t?62:m.sat,d=Math.round(Math.max(screen.width,screen.height)-m.h);
+  // where the older fix already stretched the page (iOS 17/18), keep it: that one can draw into the strip
+  var keep=r.classList.contains('sa')&&!r.classList.contains('strip');
+  var on=(sa||t)&&port&&sat>0&&d>=20&&d<=120&&!keep;
+  r.classList.toggle('strip',!!on);
+  if(on){r.classList.remove('sa');r.style.setProperty('--strip',d+'px');paint()}else{r.style.removeProperty('--strip');r.style.backgroundColor=''}}catch(e){}}
+ var css=document.createElement('style');css.textContent=
+  'html.strip{--sab:0px;--lift:0px}'+
+  'html.strip body{background-clip:padding-box}'+
+  'html.strip:not([data-uitrip]) #app #nav{align-self:stretch;width:100%;margin:6px 0 0;padding-bottom:7px;border-radius:0}'+
+  'html.strip:not([data-uitrip]) #app #nav:before{inset:0;border-radius:25px 25px 0 0;box-shadow:0 -6px 24px #1222}'+
+  'html.strip[data-page=home] #mnav{padding-bottom:5px}';
+ (document.head||document.documentElement).appendChild(css);
+ window.addEventListener('load',function(){check();setTimeout(check,600);setTimeout(paint,1500)});
+ ['resize','orientationchange','pageshow'].forEach(function(e){window.addEventListener(e,function(){setTimeout(check,80)})});
+ document.addEventListener('click',function(){setTimeout(paint,350)},true);
+ window.MTStrip={check:check,paint:paint};
+})();
