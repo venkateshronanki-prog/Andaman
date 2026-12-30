@@ -30,7 +30,7 @@ window.MTP={UI:UI,A11Y:A11Y,get:g,set:function(k,v){s(k,v);if(!k.startsWith('des
 
 /* iPhone home-screen app: iOS sometimes reports a window shorter than the screen, which leaves a strip under the bottom bar.
    Stretch the page to the real screen height (the trip page has its own copy of this with a manual adjuster). */
-if(!window.fitApp){window.fitApp=function(){try{var r=document.documentElement,sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+if(!window.fitApp){window.fitApp=function(){try{if((parseInt(localStorage.getItem('mt_pad')||'0',10)||0)>0)return;var r=document.documentElement,sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
  var lf=g('an_lift','');if(lf)r.style.setProperty('--lift',lf+'px');
  var fit=g('an_fit','fill');if(fit==='')fit='fill';var ex=fit==='fill'?-1:parseInt(fit,10);
  // In automatic mode the visible viewport already accounts for standalone iOS chrome.
@@ -103,7 +103,7 @@ window.MTUpdate=(function(){
   var sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var t=null;try{t=localStorage.getItem('mt_test_strip')}catch(e){}
   var port=window.innerWidth<window.innerHeight,m=probe(),sat=t?62:m.sat,d=Math.round(Math.max(screen.width,screen.height)-m.h);
   // where the older fix already stretched the page (iOS 17/18), keep it: that one can draw into the strip
-  var keep=r.classList.contains('sa')&&!r.classList.contains('strip');
+  var keep=(r.classList.contains('sa')&&!r.classList.contains('strip'))||(function(){try{return (parseInt(localStorage.getItem('mt_pad')||'0',10)||0)>0}catch(e){return false}})();
   var on=(sa||t)&&port&&sat>0&&d>=20&&d<=120&&!keep;
   r.classList.toggle('strip',!!on);
   if(on){r.classList.remove('sa');r.style.setProperty('--strip',d+'px');paint()}else{r.style.removeProperty('--strip');r.style.backgroundColor=''}}catch(e){}}
@@ -119,3 +119,38 @@ window.MTUpdate=(function(){
  document.addEventListener('click',function(){setTimeout(paint,350)},true);
  window.MTStrip={check:check,paint:paint};
 })();
+/* Phone check: shows how this phone lays the app out, lets you push the bottom bar down by hand,
+   and copies a short report to paste into chat. Settings → Phone check. */
+window.MTCheck=(function(){
+ function gp(){try{return parseInt(localStorage.getItem('mt_pad')||'0',10)||0}catch(e){return 0}}
+ function probe(){var p=document.createElement('div');p.style.cssText='position:fixed;top:0;bottom:0;left:0;width:1px;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';document.body.appendChild(p);
+  var cs=getComputedStyle(p),o={h:Math.round(p.getBoundingClientRect().height),sat:parseFloat(cs.paddingTop)||0,sab:parseFloat(cs.paddingBottom)||0};p.remove();return o}
+ function apply(){try{var r=document.documentElement,n=gp();if(!document.body)return;
+  if(n>0){var m=probe();r.classList.remove('strip');r.style.backgroundColor='';r.classList.add('sa','padfix');r.style.setProperty('--vh',(m.h+n)+'px')}
+  else if(r.classList.contains('padfix')){r.classList.remove('padfix','sa');r.style.removeProperty('--vh');if(window.fitApp)window.fitApp();if(window.MTStrip)MTStrip.check()}}catch(e){}}
+ function report(){var r=document.documentElement,m=probe(),vv=window.visualViewport,nav=document.querySelector('#app #nav')||document.getElementById('mnav'),nb=nav&&nav.getBoundingClientRect();
+  var ios=(navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/)||[])[1];
+  return ['App '+(window.APP_V||'?')+' · page '+(r.dataset.page||'trip'),
+   'iOS '+(ios?ios.replace(/_/g,'.'):'not iOS')+' · home-screen app '+(!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))),
+   'screen '+screen.width+'×'+screen.height+' · window '+innerWidth+'×'+innerHeight,
+   'visible '+(vv?Math.round(vv.width)+'×'+Math.round(vv.height)+' top '+Math.round(vv.offsetTop):'n/a')+' · fixed box '+m.h,
+   'safe top '+m.sat+' bottom '+m.sab+' · html '+Math.round(r.getBoundingClientRect().height)+' body '+Math.round(document.body.getBoundingClientRect().height),
+   'bar bottom '+(nb?Math.round(nb.bottom):'n/a')+' · fix '+['sa','strip','padfix'].filter(function(c){return r.classList.contains(c)}).join(',')+' vh '+(r.style.getPropertyValue('--vh')||'-')+' push '+gp()].join('\n')}
+ function open(){var old=document.getElementById('mtcheck');if(old)old.remove();var d=document.createElement('div');d.id='mtcheck';
+  d.innerHTML='<div class="mc-card"><b class="mc-h">Phone check</b><p class="mc-p">If there is empty space under the bottom bar, drag the slider until the bar touches the bottom edge, then tap Done.</p>'+
+   '<label class="mc-l">Move the bottom bar down: <span id="mcv">'+gp()+'</span></label><input id="mcr" type="range" min="0" max="120" step="1" value="'+gp()+'">'+
+   '<pre id="mcrep" class="mc-pre"></pre><div class="mc-row"><button type="button" id="mccopy">Copy report</button><button type="button" id="mcreset">Reset</button><button type="button" id="mcdone" class="mc-pri">Done</button></div></div>';
+  document.body.appendChild(d);var rep=d.querySelector('#mcrep');function upd(){rep.textContent=report()}upd();
+  d.querySelector('#mcr').oninput=function(e){var v=e.target.value;try{localStorage.setItem('mt_pad',v)}catch(x){}d.querySelector('#mcv').textContent=v;apply();upd()};
+  d.querySelector('#mcreset').onclick=function(){try{localStorage.removeItem('mt_pad')}catch(x){}d.querySelector('#mcr').value=0;d.querySelector('#mcv').textContent=0;apply();setTimeout(upd,150)};
+  d.querySelector('#mccopy').onclick=function(){var t=report();try{navigator.clipboard.writeText(t).then(function(){d.querySelector('#mccopy').textContent='Copied'},function(){sel()})}catch(x){sel()}function sel(){var g=document.createRange();g.selectNodeContents(rep);var s=getSelection();s.removeAllRanges();s.addRange(g)}};
+  d.querySelector('#mcdone').onclick=function(){d.remove()}}
+ var css=document.createElement('style');css.textContent='#mtcheck{position:fixed;left:0;right:0;top:0;z-index:9500;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 0;pointer-events:none}'+
+  '#mtcheck .mc-card{pointer-events:auto;max-width:520px;margin:0 auto;background:#fffdf8;color:#2b1b34;border-radius:20px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.3);font:15px/1.4 -apple-system,system-ui,sans-serif}'+
+  '#mtcheck .mc-h{font-size:18px}#mtcheck .mc-p{margin:6px 0 12px;color:#5a4a55}#mtcheck .mc-l{display:block;font-weight:600;margin-bottom:6px}#mtcheck input{width:100%}'+
+  '#mtcheck .mc-pre{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:#f3ede4;border-radius:12px;padding:10px;margin:12px 0;user-select:text;-webkit-user-select:text}'+
+  '#mtcheck .mc-row{display:flex;gap:8px}#mtcheck button{flex:1;border:0;border-radius:12px;padding:12px 8px;font:600 14px inherit;background:#efe6da;color:#2b1b34}#mtcheck .mc-pri{background:#2b1b54;color:#fff}';
+ (document.head||document.documentElement).appendChild(css);
+ window.addEventListener('load',function(){apply();setTimeout(apply,700)});
+ ['resize','orientationchange','pageshow'].forEach(function(e){window.addEventListener(e,function(){if(gp()>0)setTimeout(apply,150)})});
+ return {open:open,apply:apply,report:report}})();

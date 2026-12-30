@@ -91,7 +91,7 @@ window.Studio=(()=>{
   const menu=document.createElement('div');menu.className='prefIndex'
   menu.innerHTML=panels.map(p=>`<button data-show="${p.dataset.panel}"><i>${icon(p.dataset.panel)}</i><span><b>${p.dataset.label}</b><small>${p.dataset.note}</small></span>${icon('next')}</button>`).join('')
   body.querySelector('.prefHub').append(menu)
-  const upd=document.createElement('button');upd.className='prefUpd';upd.innerHTML=`<i>${icon('cloud')}</i><span><b>App updates</b><small>Check for a new version and install it</small></span>`;upd.onclick=()=>window.MTUpdate&&MTUpdate.check(true);menu.prepend(upd)
+  const upd=document.createElement('button');upd.className='prefUpd';upd.innerHTML=`<i>${icon('cloud')}</i><span><b>App updates</b><small>Check for a new version and install it</small></span>`;upd.onclick=()=>window.MTUpdate&&MTUpdate.check(true);menu.prepend(upd);const chk=document.createElement('button');chk.className='prefUpd';chk.innerHTML=`<i>${icon('type')}</i><span><b>Phone check</b><small>Fix empty space under the bottom bar</small></span>`;chk.onclick=()=>window.MTCheck&&MTCheck.open();upd.after(chk)
   const back=document.createElement('button');back.className='prefBack';back.setAttribute('aria-label','Back to settings');back.innerHTML=icon('back');head.before(back)
   function summary(){
    const c=MTP.cur(),ui=MTP.UI[c.ui]

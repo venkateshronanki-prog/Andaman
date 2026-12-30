@@ -21,7 +21,7 @@ if(n==='lagoon'){r.removeAttribute('data-pal');r.removeAttribute('data-theme')}
 else{r.setAttribute('data-pal',n);r.setAttribute('data-theme',n==='night'?'dark':'light')}
 var m=document.querySelector('meta[name=theme-color]');if(m&&!r.hasAttribute('data-uitrip'))m.setAttribute('content',window.BARS[n])}catch(e){}};
 try{window.applyPal(localStorage.getItem('an_pal')||'lagoon')}catch(e){}
-window.fitApp=function(){try{var sa=window.navigator.standalone||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);var r=document.documentElement;
+window.fitApp=function(){try{if((parseInt(localStorage.getItem('mt_pad')||'0',10)||0)>0)return;var sa=window.navigator.standalone||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);var r=document.documentElement;
 try{var lf=localStorage.getItem('an_lift');if(lf)document.documentElement.style.setProperty('--lift',lf+'px')}catch(e){}
 var fit=null;try{fit=localStorage.getItem('an_fit')}catch(e){}if(fit===null||fit==='')fit='fill';
 var ex=fit==='fill'?-1:parseInt(fit,10);
