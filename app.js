@@ -16,7 +16,7 @@ const TID=((QS.get('t')||'andaman').replace(/[^\w-]/g,'').slice(0,40))||'andaman
 const IS_AN=TID==='andaman';
 const LK=k=>IS_AN?(k==='ui'?'an-ui':'an_'+k):'tp_'+TID+'_'+k;   // trip-scoped local keys (Andaman keeps its old names)
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const CACHE='mt-roamkin-6';
+const CACHE='mt-kiki-1';
 let TC=null,RO=false;
 
 /* ================= storage (IndexedDB, with memory fallback) ================= */
@@ -413,6 +413,11 @@ const VIEWS={today:viewToday,trip:viewTrip,book:viewBook,list:viewList,money:vie
 let errs=0;
 const scKey=()=>tab==='today'?'today-'+sel:tab;
 function enter(){const p=$('pane');if(!p)return;p.classList.remove('enter');void p.offsetWidth;p.classList.add('enter');clearTimeout(enter.t);enter.t=setTimeout(()=>p.classList.remove('enter'),320)}
+function goDay(n){if(n===sel||!DAYS.some(d=>d.n===n))return;const i=DAYS.findIndex(d=>d.n===sel),j=DAYS.findIndex(d=>d.n===n),dir=j>i?1:-1;sel=n;render('keep');
+ try{if((window.MTP&&MTP.reduceMotion&&MTP.reduceMotion())||matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(x){}
+ const ch=document.querySelector('#pane .chips');if(!ch)return;let el=ch.nextElementSibling;const els=[];while(el){els.push(el);el=el.nextElementSibling}
+ els.slice(0,4).forEach((e,k)=>{try{e.animate([{opacity:0,transform:'translate3d('+(dir*22)+'px,0,0)'},{opacity:1,transform:'none'}],{duration:240,delay:k*25,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}catch(x){}});
+ const a=ch.querySelector('[aria-pressed="true"]');if(a)try{a.animate([{transform:'scale(.9)'},{transform:'none'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(x){}}
 function centerChip(){try{const c=document.querySelector('.chips');if(!c)return;const a=c.querySelector('[aria-pressed="true"]');if(!a)return;c.scrollLeft+=(a.getBoundingClientRect().left-c.getBoundingClientRect().left)-(c.clientWidth-a.offsetWidth)/2}catch(e){}}
 function render(restore){if(modern)stopMap();const p=$('pane');RO=roMode();document.documentElement.classList.toggle('ro',RO);if(RO){delete ST.ui.pv;if(tab==='trip')tab='mem'}if(!RO&&tab==='mem'&&!realAfter())tab='today';drawNav();
  try{VIEWS[tab]()}catch(e){errs++;fixed(e);try{VIEWS[tab]()}catch(e2){if(errs<4){sel=null;tab='today';try{VIEWS.today()}catch(e3){p.innerHTML='<div class="card empty">We repaired the saved data. Close and reopen the app if this stays blank.</div>'}}}}
@@ -510,7 +515,7 @@ function settingsSheet(){const c=cfg();const fromFile=!!(window.FB&&window.FB.pr
  const sync=` <div class="cmp"><div><small>Sync</small>${c?(SYNC.denied?'Blocked. Check the Firebase rules.':SYNC.live?'Connected. Changes are shared.':'Offline right now. Changes are saved here and sent later.'):'Not set up. The app works on this phone only.'}</div></div>
  ${fromFile?'':`<label>Firebase project ID<input class="in" id="s-p" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc((ST.cfg&&ST.cfg.projectId)||'')}"></label><label>Firebase web API key<input class="in" id="s-k" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc((ST.cfg&&ST.cfg.apiKey)||'')}"></label><div class="row"><button class="btn" data-a="savecfg">Save and connect</button></div>`}
 ${modern?'':tools}
- <div class="row"><button class="btn ghost" data-a="check">Check connection</button><button class="btn plain" data-a="reload">Reload latest version</button></div>
+ <div class="row"><button class="btn ghost" data-a="check">Check connection</button><button class="btn plain" data-a="reload">Check for updates</button></div>
  <div class="err" id="s-e" hidden></div>
 `
  const fit=` <div><div class="eyebrow" style="margin-bottom:8px">Bottom bar (this phone)</div>
@@ -842,7 +847,7 @@ function paintLeave(){try{const el=$('leavec');if(!el)return;const c=clock(),its
  el.innerHTML=`<div class="leave ${tone}"><b>Be ready in ${t}</b><span>${nx.t} · ${esc(nx.x.slice(0,90))}</span></div>`}catch(e){}}
 /* emergency card */
 /* flight check-in: IndiGo web check-in link, window timer and DigiYatra steps */
-const BUILD='Roamkin · build 19 Dec 2026 H';
+const BUILD='Kiki Adventures · build 30 Dec 2026';
 const IGO_URL='https://www.goindigo.in/web-check-in.html',DY_URL='https://apps.apple.com/in/app/digi-yatra/id6479873321';
 function flightsAll(){const out=[];try{for(const d of DAYS){const its=itemsFor(d.n);const hmn=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):-1};
  for(const it of its){const m=/IndiGo\s+(6E\s*\d+)\s+departs\s+([^,(]+)/i.exec(it.x||'');const t=/^(\d{1,2}):(\d{2})/.exec(it.t||'');if(!m||!t)continue;
@@ -1068,7 +1073,7 @@ function kitLists(){try{if(IS_AN)return'';const L=Array.isArray(ST.syn.meta.list
  if(!RO)h+=`<button class="btn ghost" data-a="kitadd" style="width:100%;margin:0 0 12px">+ Add a packing list from your Kit</button>`;return h}catch(e){return''}}
 async function kitSheet(){let T=[];try{const s=await idbRead('mytrips','kv','kit');if(typeof s==='string'){const o=await unseal(s);if(o&&Array.isArray(o.templates))T=o.templates}}catch(e){}
  const have=new Set((ST.syn.meta.lists||[]).map(l=>l.src));
- openLayer(`<h2>Add a packing list</h2><p class="route" style="margin:0">Lists come from the Kit in Roamkin. The copy here is shared with your partner, and ticks are kept for this trip only.</p>${T.length?T.map(t=>`<button class="drow" data-a="kitgo" data-id="${esc(t.id)}"${have.has(t.id)?' disabled':''}><span>${esc(t.name)}</span><small>${(t.items||[]).length} items${have.has(t.id)?' · added':''}</small></button>`).join(''):'<p class="route">Your Kit is empty. Open My Trips, then Kit, to make lists.</p>'}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`);
+ openLayer(`<h2>Add a packing list</h2><p class="route" style="margin:0">Lists come from the Kit in Kiki Adventures. The copy here is shared with your partner, and ticks are kept for this trip only.</p>${T.length?T.map(t=>`<button class="drow" data-a="kitgo" data-id="${esc(t.id)}"${have.has(t.id)?' disabled':''}><span>${esc(t.name)}</span><small>${(t.items||[]).length} items${have.has(t.id)?' · added':''}</small></button>`).join(''):'<p class="route">Your Kit is empty. Open My Trips, then Kit, to make lists.</p>'}<div class="row"><button class="btn plain" data-a="close">Close</button></div>`);
  kitSheet.T=T}
 function kitAdd(id){const t=(kitSheet.T||[]).find(x=>x.id===id);if(!t)return;const L=(Array.isArray(ST.syn.meta.lists)?ST.syn.meta.lists:[]).slice();
  L.push({id:'l'+Date.now().toString(36),src:t.id,name:String(t.name||'List').slice(0,60),items:(t.items||[]).map(x=>String(x).slice(0,120)).slice(0,80)});
@@ -1149,7 +1154,7 @@ document.addEventListener('click',e=>{
  if(RO&&(b.dataset.k||b.dataset.edit||b.dataset.del||(b.dataset.c&&b.type==='checkbox')||['add','save','del','reset','undo','choose','rmph','addud','udren','udrenamego','udel','phchange','pvon','kitadd','kitgo','kitrm'].includes(a))){e.preventDefault();toast('This trip is saved as memories. Turn on Edit in Settings to change it.');return}
  if(b.dataset.ph&&RO){if(getPh(b.dataset.ph))photoView(b.dataset.ph,'',b.dataset.q||'Photo');return}
  if(b.dataset.t){if(modern&&tab===b.dataset.t)return;if(modern)Studio.navigate(b.dataset.t);tab=b.dataset.t;if(!modern)enter();render('saved');return}
- if(b.dataset.d){sel=+b.dataset.d;enter();render('keep');return}
+ if(b.dataset.d){goDay(+b.dataset.d);return}
  if(b.dataset.pal){setPal(b.dataset.pal);return}
  if(b.dataset.sg){goSearch(b.dataset.sg);return}
  if(b.dataset.fs){setFs(b.dataset.fs);return}
@@ -1200,6 +1205,7 @@ document.addEventListener('click',e=>{
  else if(a==='kid'){lsSet('an_kiana',kidOn()?'0':'1');b.textContent='Kiana mode: '+(kidOn()?'ON':'OFF');render('keep')}
  else if(a==='savecfg'){const p=$('s-p').value.trim(),k=$('s-k').value.trim();if(p&&k){ST.cfg={projectId:p,apiKey:k};save();SYNC.denied=false;checkConn()}}
  else if(a==='check')checkConn();
+ else if(a==='reload'&&window.MTUpdate)MTUpdate.check(true);
  else if(a==='reload'){(async()=>{try{if(navigator.onLine===false){toast('You are offline. The app keeps working from this phone.');return}
  const c=await caches.open(CACHE);const L=['studio.css','studio.js','./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2','app.css','app.js','payload.js','scenes.js','config.js','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','trips.json'];try{const tr=await fetch('trips.json',{cache:'reload'});if(tr.ok)(await tr.json()).forEach(x=>{if(x&&x.file)L.push(x.file);if(x&&x.css)L.push(x.css)})}catch(x){}
  try{const r=await fetch('docs.json',{cache:'reload'});if(r.ok)(await r.json()).forEach(u=>L.push(u))}catch(x){}
@@ -1246,7 +1252,7 @@ async function boot(){
  const k=await getKey();
  if(!k){location.replace('index.html');return}
  try{await setKey(unb64(k))}catch(e){location.replace('index.html');return}
- try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from Roamkin.');return}
+ try{await loadPayload()}catch(e){showMsg('This trip could not open','The trip file is missing or was made with a different passphrase. Go back and open it again from Kiki Adventures.');return}
  try{const saved=await IDB.get('kv','state');ST=saved||blank()}catch(e){ST=blank()}
  heal();
  try{const a1=await IDB.range('ph',null,'hi-'),a2=await IDB.range('ph','hi-\uffff',null);for(const all of [a1,a2])for(const k2 in all)if(typeof all[k2]==='string'&&!k2.startsWith('hi-'))phMem[k2]=all[k2]}catch(e){}
@@ -1272,7 +1278,7 @@ document.addEventListener('touchstart',e=>{const p=P();ok=!!p&&p.contains(e.targ
 document.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Date.now()-t0>700)return;
 if(pull&&dy>90&&Math.abs(dx)<50&&TC){toast('Syncing…');try{flush();poll(true)}catch(_){}return}
 if(x0<28&&dx>80&&Math.abs(dy)<70){if(!modern||!Studio.returnTab())goHome();return}
-if(x0>=28&&Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j]){sel=DAYS[j].n;enter();render('keep')}}},{passive:true})})();
+if(x0>=28&&Math.abs(dx)>70&&Math.abs(dy)<45&&tab==='today'&&TC){const i=DAYS.findIndex(d=>d.n===sel),j=i+(dx<0?1:-1);if(DAYS[j])goDay(DAYS[j].n)}},{passive:true})})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-home]');if(a){e.preventDefault();goHome()}},true);
 (function(){let y0=0,on=false,sh=null;document.addEventListener('touchstart',e=>{const hd=e.target.closest&&e.target.closest('#shh');if(!hd||e.touches.length!==1)return;sh=hd.closest('.sheet');on=true;y0=e.touches[0].clientY},{passive:true});
  document.addEventListener('touchmove',e=>{if(!on||!sh)return;const dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transform=dy?`translateY(${dy}px)`:''},{passive:true});

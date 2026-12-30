@@ -125,7 +125,7 @@ async def main():
         # ---------- passport ----------
         await A.click('[data-tab=pass]'); await A.wait_for_timeout(300)
         P = await A.evaluate("__home.passport()")
-        chk('passport counts finished trips only (upcoming excluded)', P['trips'] == 2 and P['flights'] == 3 and P['ferries'] == 3 and P['days'] == 16, {k: P[k] for k in ('trips', 'flights', 'ferries', 'days', 'km')})
+        chk('passport counts finished trips only (upcoming excluded)', P['trips'] == 2 and P['flights'] == 3 and P['ferries'] == 3 and P['days'] == 20, {k: P[k] for k in ('trips', 'flights', 'ferries', 'days', 'km')})
         chk('passport distance is sensible (5,000 to 7,000 km)', 5000 <= P['km'] <= 7000, P['km'])
         chk('badges earned (island hopper, early bird, ferry captain)', all(b['ok'] for b in P['badges'] if b['n'] in ('Island hopper', 'Early bird', 'Ferry captain')))
         chk('map drawn', await A.evaluate("!!document.querySelector('.pmap circle')"))

@@ -1,4 +1,4 @@
-/* Roamkin home: trip shelf, passport, family and documents, kit. Works offline; family data is end-to-end encrypted and shared through Firestore. */
+/* Kiki Adventures home: trip shelf, passport, family and documents, kit. Works offline; family data is end-to-end encrypted and shared through Firestore. */
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-roamkin-6';
-const BUILD='Roamkin · build 19 Dec 2026 H';
+const CACHE='mt-kiki-1';
+const BUILD='Kiki Adventures · build 30 Dec 2026';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -346,13 +346,13 @@ function firstName(){const a=F.fam.people.find(p=>p&&p.role==='adult'&&p.name);r
 function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHours(),ui=(window.MTP&&window.MTP.cur().ui)||'journal';
  const greet=nm?(hr<12?'Good morning, ':hr<17?'Good afternoon, ':'Good evening, ')+nm:'Welcome back';
  const dl=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- let h=ui==='journal'?head(esc(dl),'Roamkin',avatars())+`<p class="mdek">${esc(greet)}. Every trip we have taken and the ones to come.</p>`
+ let h=ui==='journal'?head(esc(dl),'Kiki Adventures',avatars())+`<p class="mdek">${esc(greet)}. Every trip we have taken and the ones to come.</p>`
   :ui==='pastel'?head(esc(greet)+' 👋','Where to next?',avatars())
-  :ui==='glass'?head(esc(greet),'Roamkin',avatars())
-  :head(esc(greet),'Roamkin',avatars());
+  :ui==='glass'?head(esc(greet),'Kiki Adventures',avatars())
+  :head(esc(greet),'Kiki Adventures',avatars());
  const posters=TRIPS.some(t=>t.status!=='done'&&t.id!=='andaman'&&!t.sample)
- if(posters)h=`<div class="brandLine"><strong><img src="icon-192.png" alt="">Roamkin</strong><button class="kidsKey" data-a="kids">✦ Kids Mode</button><button data-find="1" aria-label="Find trips" aria-expanded="${!!TQ||TF!=='all'}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg></button>${settingsKey()}</div><div id="findTrips" ${TQ||TF!=='all'?'':'hidden'}>`
- if(!posters&&installNeeded())h+=`<div class="mcard"><b>Add Roamkin to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
+ if(posters)h=`<div class="brandLine"><strong><img src="icon-192.png" alt="">Kiki Adventures</strong><button class="kidsKey" data-a="kids">✦ Kids Mode</button><button data-find="1" aria-label="Find trips" aria-expanded="${!!TQ||TF!=='all'}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg></button>${settingsKey()}</div><div id="findTrips" ${TQ||TF!=='all'?'':'hidden'}>`
+ if(!posters&&installNeeded())h+=`<div class="mcard"><b>Add Kiki Adventures to your Home Screen.</b> In Safari tap Share, then Add to Home Screen. It opens full screen and works with no signal. <button class="mlink" data-a="hint">Got it</button></div>`;
  h+=`<label class="msearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="mq" type="search" placeholder="Search trips, places, days" value="${esc(TQ)}" autocomplete="off" aria-label="Search trips"></label>`;
  h+=`<div class="mchips" role="group" aria-label="Filter trips">${[['all','All'],['live','Live'],['soon','Coming up'],['done','Completed']].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${TF===k}">${l}</button>`).join('')}</div>`;
  if(posters)h+=(SHELF.length?'<button class="mlink" data-weekend="1">Browse weekends →</button>':'')+'</div>'
@@ -362,7 +362,7 @@ function vTrips(){const P=passport(),nm=firstName(),now=new Date(),hr=now.getHou
  h+=`<section class="travelTotals"><div class="statTitle"><h2>${past?'Travel highlights':'On the horizon'}</h2><button data-tab="pass">Passport →</button></div><div class="metrics">${metrics.map(([v,l],i)=>`<div><i>${Studio.icon(['flight','calendar','photo','route'][i])}</i><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`
  if(SHELF.length)h+=shelfHtml();
  const otd=onThisDay();if(otd.length){const o=otd[0],img=(o.t.local.collage[0]||{}).src;h+=`<a class="motd" href="${esc(openUrl(o.t,o.d.n))}">${img?`<img src="${img}" alt="">`:''}<div><span class="mtag gold">On this day · ${o.yrs} year${o.yrs>1?'s':''} ago</span><b>${esc(o.d.title)}</b><small>${esc(o.t.title)}</small></div></a>`}
- h+=`<section class="journeyInvite"><div><small>NEXT ADVENTURE</small><h2>Where to next?</h2><p>Bring your itinerary into Roamkin.</p><button data-a="import">＋ Import a trip file</button></div><aside aria-hidden="true">${TripArt.art(3)}</aside></section>`
+ h+=`<section class="journeyInvite"><div><small>NEXT ADVENTURE</small><h2>Where to next?</h2><p>Bring your itinerary into Kiki Adventures.</p><button data-a="import">＋ Import a trip file</button></div><aside aria-hidden="true">${TripArt.art(3)}</aside></section>`
  if(installNeeded())h+=`<div class="installTip">${Studio.icon('screen')}<span>For offline access, tap Share → Add to Home Screen.</span><button data-a="hint" aria-label="Dismiss">×</button></div>`
  $('mpane').innerHTML=h;drawCards()}
 
@@ -523,7 +523,7 @@ function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
  <section data-panel="type" data-label="Accessibility" data-note="Text size, contrast and controls">${a11yHtml()}</section>
  <section data-panel="cloud" data-label="Sharing & storage" data-note="Sync, saved data and app version">
  <div class="mcard"><small class="meye">Sharing</small><div>${!c?'Not set up':SY.denied?'Blocked. Check the Firebase rules.':SY.live?'Connected. Family, Kit and documents are shared with your partner.':'Offline right now. Changes are saved here and sent later.'}</div>${OB.length?`<small>${OB.length} change${OB.length>1?'s':''} waiting to send</small>`:''}</div>
- <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Reload latest version</button></div>
+ <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Check for updates</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
  <p class="mnote">${esc(BUILD)} · ${TRIPS.length} trip${TRIPS.length===1?'':'s'} found · sync ${SY.live?'working':SY.denied?'refused':'waiting'}</p>${(()=>{let L=[];try{L=JSON.parse(lsGet('mt_log','[]')||'[]')}catch(e){}return L.length?`<details class="mcard" style="padding:10px 14px"><summary class="mnote" style="margin:0">Recent problems (${L.length})</summary><pre style="white-space:pre-wrap;font-size:11px;margin:8px 0 0">${esc(L.join('\n'))}</pre></details>`:''})()}
  </section><section data-panel="lock" data-label="Privacy" data-note="Lock this device"><p>Locking removes the saved passphrase from this device. You’ll need it to reopen your trips.</p><button class="mbtn plain" data-a="lock">Lock app</button></section>`);
@@ -596,7 +596,7 @@ document.addEventListener('click',async e=>{try{
  else if(a==='hint'){lsSet('mt_nohint','1');render(true)}
  else if(a==='hidesample'){F.hidden.ids=[...new Set(F.hidden.ids.concat([b.dataset.id]))];await change('hidden');render(true);toast('Hidden. It comes back if you reinstall.')}
  else if(a==='sync'){toast('Syncing…');await flush();await pull();await refreshTrips();toast(SY.live?'Up to date':'Could not reach the server. Saved on this phone.');close()}
- else if(a==='reload')reloadLatest();
+ else if(a==='reload'){if(window.MTUpdate)MTUpdate.check(true);else reloadLatest()}
  else if(a==='anvault')anSheet();
  else if(a==='wkpick')wkSheet(b.dataset.id);
  else if(a==='wkgo')wkAdd(b.dataset.id);
@@ -614,7 +614,7 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 
 /* ---------------- unlock and boot ---------------- */
-function showLock(msg){savedShelf=null;$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Roamkin</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
+function showLock(msg){savedShelf=null;$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Kiki Adventures</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}

@@ -47,3 +47,31 @@ try{if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventList
 window.needScript=window.needScript||(function(){var P={};return function(src){if(P[src])return P[src];P[src]=new Promise(function(ok){var s=document.createElement('script');s.src=src;s.async=true;s.onload=function(){ok(true)};s.onerror=function(){delete P[src];ok(false)};document.head.appendChild(s)});return P[src]}})();
 /* fetch the PDF reader quietly once the page is idle, so documents still open instantly and offline */
 (function(){function idle(){try{window.needScript('pdf.min.js')}catch(e){}}if(document.readyState==='complete')setTimeout(idle,2500);else window.addEventListener('load',function(){setTimeout(idle,2500)})})();
+/* App updates: notice a new version on the server, show an Update button, and install it in place. */
+window.MTUpdate=window.MTUpdate||(function(){
+ var live=null,busy=false,last=0,bar=null;
+ function say(m){try{var t=document.getElementById('mtoast')||document.getElementById('toast');if(t){t.textContent=m;t.hidden=false;clearTimeout(say.h);say.h=setTimeout(function(){t.hidden=true},3000)}}catch(e){}}
+ function sleep(ms){return new Promise(function(ok){setTimeout(ok,ms)})}
+ async function latest(){var r=await fetch('sw.js?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;var m=(await r.text()).match(/const V='([^']+)'/);return m?m[1]:null}
+ async function have(v){try{return (await caches.keys()).indexOf(v)>=0}catch(e){return false}}
+ function show(){if(bar||!document.body)return;bar=document.createElement('div');bar.className='updBar';bar.setAttribute('role','status');
+  bar.innerHTML='<span><b>New version ready</b><small>Your trips and photos stay as they are.</small></span><button type="button">Update</button><button type="button" class="x" aria-label="Later">✕</button>';
+  bar.children[1].onclick=function(){install()};bar.children[2].onclick=function(){bar.remove();bar=null};document.body.appendChild(bar)}
+ async function check(manual){
+  if(!('caches'in window)||!navigator.serviceWorker){if(manual)location.reload();return}
+  if(navigator.onLine===false){if(manual)say('You are offline. The app keeps working from this phone.');return}
+  try{last=Date.now();live=await latest();
+   if(live&&!(await have(live))){if(manual)install();else show()}
+   else if(manual)say('You have the latest version.')}catch(e){if(manual)say('Could not reach the server. Try again in a moment.')}}
+ async function install(){if(busy)return;busy=true;
+  if(bar){bar.querySelector('button').textContent='Updating…';bar.querySelector('button').disabled=true}else say('Updating…');
+  try{var reg=await navigator.serviceWorker.getRegistration();if(!reg)reg=await navigator.serviceWorker.register('sw.js');await reg.update();
+   for(var i=0;i<60&&!(await have(live));i++)await sleep(500);
+   if(reg.waiting)reg.waiting.postMessage('skip')}catch(e){}
+  setTimeout(function(){location.reload()},400)}
+ function auto(){if(Date.now()-last>20*60*1000)check(false)}
+ window.addEventListener('load',function(){setTimeout(auto,3000)});
+ document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')auto()});
+ var css=document.createElement('style');css.textContent='.updBar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:9000;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;border-radius:18px;background:#1F2B45;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.28);max-width:520px;margin:0 auto;animation:updIn .3s cubic-bezier(.2,.8,.2,1) both}.updBar span{flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.updBar small{opacity:.75;font-size:12px}.updBar button{border:0;border-radius:12px;padding:10px 16px;font:600 14px/1 inherit;background:#FFD27A;color:#1F2B45}.updBar button.x{background:transparent;color:#fff;padding:8px;opacity:.7}@keyframes updIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}';
+ (document.head||document.documentElement).appendChild(css);
+ return {check:check,install:install}})();

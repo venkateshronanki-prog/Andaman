@@ -91,6 +91,7 @@ window.Studio=(()=>{
   const menu=document.createElement('div');menu.className='prefIndex'
   menu.innerHTML=panels.map(p=>`<button data-show="${p.dataset.panel}"><i>${icon(p.dataset.panel)}</i><span><b>${p.dataset.label}</b><small>${p.dataset.note}</small></span>${icon('next')}</button>`).join('')
   body.querySelector('.prefHub').append(menu)
+  const upd=document.createElement('button');upd.className='prefUpd';upd.innerHTML=`<i>${icon('cloud')}</i><span><b>App updates</b><small>Check for a new version and install it</small></span>`;upd.onclick=()=>window.MTUpdate&&MTUpdate.check(true);menu.prepend(upd)
   const back=document.createElement('button');back.className='prefBack';back.setAttribute('aria-label','Back to settings');back.innerHTML=icon('back');head.before(back)
   function summary(){
    const c=MTP.cur(),ui=MTP.UI[c.ui]
@@ -182,7 +183,7 @@ window.Studio=(()=>{
   if(!active())return
   const b=e.target.closest('button,a,summary,input[type=checkbox]')
   if(!b)return
-  if(b.matches('[data-d],[data-step]'))requestAnimationFrame(()=>animate(document.querySelector(b.dataset.step?'.lead':b.dataset.d?'.agenda':home?'#mpane':'#pane')))
+  if(b.matches('[data-step]'))requestAnimationFrame(()=>animate(document.querySelector('.lead')))
  },true)
  if(home)apply()
  return {icon,setup,choices,apply,dismiss,bindTabs,navigate,returnTab}
