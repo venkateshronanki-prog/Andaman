@@ -1,6 +1,6 @@
 /* My Trips service worker: cache everything, serve from cache, refresh in the background. */
-const V='mt-kiki-2';
-const OPT=['pp.bin','pdf.min.js','pdf.worker.min.js','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
+const V='mt-kiki-3';
+const OPT=['pp.bin','three.js','play.js','play.html','fun.ttf','b.ttf','leaflet.js','leaflet.css','pdf.min.js','pdf.worker.min.js','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
 const CORE=['pp.bin','studio.js','studio.css','poster.js','leaflet.js','leaflet.css','travel.css','play.html','play.js','three.js','fun.ttf','b.ttf','./','index.html','trip.html','home.js','home.css','prefs.js','ui.css','app.css','app.js','payload.js','scenes.js','config.js','pdf.min.js','pdf.worker.min.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','trips.json','fonts/dmsans-400.woff2','fonts/dmsans-500.woff2','fonts/dmsans-600.woff2','fonts/dmsans-700.woff2','fonts/poppins-400.woff2','fonts/poppins-500.woff2','fonts/poppins-600.woff2','fonts/poppins-700.woff2'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);
  // the app itself must arrive whole, or this update waits for a better connection and the old version keeps working
@@ -15,6 +15,8 @@ self.addEventListener('activate',e=>{e.waitUntil((async()=>{const c=await caches
   await caches.delete(k)}
  await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
+ // update checks must reach the server: never answer them from the cache
+ if(u.pathname.endsWith('/sw.js')||r.cache==='no-store'||r.cache==='reload')return;
  e.respondWith((async()=>{const c=await caches.open(V);
   if(u.pathname.endsWith('/trips.json')){const h=await c.match(r,{ignoreSearch:true});
    // a slow connection must never hold up the trip list: wait at most 3.5 s for the network, then use the saved copy
