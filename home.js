@@ -11,8 +11,8 @@ const MONL=['January','February','March','April','May','June','July','August','S
 const inr=n=>'₹'+Math.round(n||0).toLocaleString('en-IN');
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-const CACHE='mt-kiki-1';
-const BUILD='Kiki Adventures · build 30 Dec 2026';
+const CACHE='mt-kiki-2';
+const BUILD='Kiki Adventures · build 30 Dec 2026 B';
 
 /* ---------------- dates (device local) ---------------- */
 const isoP=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],mo:+m[2]-1,d:+m[3]}:null};
@@ -392,7 +392,7 @@ function packPct(t){try{const st=t.local.state;if(!st||!t.def)return 0;const ess
 function installNeeded(){try{const sa=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);return !sa&&lsGet('mt_nohint','')!=='1'}catch(e){return false}}
 function vPass(){const P=passport(),names=F.fam.people.map(p=>p.name).slice(0,4).join(' · ');
  let h=head('Every trip, all together','Passport');
- h+=`<section class="mbook"><div class="mbk1"><small>Family travel passport</small><b>ROAMKIN</b><span>${esc(names||'Our family')}</span></div><div class="mbk2">${[[P.trips,'trips'],[P.days,'days away'],[Object.keys(P.places).length,'places'],[P.km.toLocaleString('en-IN'),'km travelled'],[P.flights,'flights'],[P.ferries,'ferries'],[P.nights,'nights away'],[P.photos,'photos']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`;
+ h+=`<section class="mbook"><div class="mbk1"><small>Family travel passport</small><b>KIKI ADVENTURES</b><span>${esc(names||'Our family')}</span></div><div class="mbk2">${[[P.trips,'trips'],[P.days,'days away'],[Object.keys(P.places).length,'places'],[P.km.toLocaleString('en-IN'),'km travelled'],[P.flights,'flights'],[P.ferries,'ferries'],[P.nights,'nights away'],[P.photos,'photos']].map(([v,l])=>`<div><b>${esc(String(v))}</b><small>${l}</small></div>`).join('')}</div></section>`;
  const m=mapSvg();if(m)h+=`<div class="msec"><h2>Where we have been</h2><span>${P.states.size} state${P.states.size===1?'':'s'} and territories</span></div><div class="mcard mmapc">${m}<p class="mnote">Straight-line distance between the places on each trip, so real road and air distance is a bit more.</p></div>`;
  h+=`<div class="msec"><h2>Stamps</h2></div><div class="mstamps">${TRIPS.filter(t=>!t.sample).map((t,i)=>`<a class="mst ${t.status}" href="${openUrl(t)}" style="--r:${[-8,6,-3,9,-6][i%5]}deg"><small>${esc(MON[isoP(t.start).mo].toUpperCase())} ${isoP(t.start).y}</small><b>${esc(t.short)}</b><span>${t.status==='done'?'VISITED':t.status==='live'?'NOW':'SOON'}</span></a>`).join('')}</div>`;
  h+=`<div class="msec"><h2>Badges</h2><span>${P.badges.filter(b=>b.ok).length} of ${P.badges.length}</span></div><div class="mbadges">${P.badges.map(b=>`<div class="mbg${b.ok?' ok':''}"><i>${b.e}</i><b>${esc(b.n)}</b><small>${esc(b.why)}</small></div>`).join('')}</div>`;
@@ -517,7 +517,7 @@ function a11yHtml(){const P=window.MTP;if(!P)return'';const fs=P.get('an_fs','m'
  <div class="mcard" style="padding:4px 14px">${P.A11Y.map(([k,a,l])=>`<label class="mswr"><span><b>${esc(l)}</b><small>${esc(notes[k]||'')}</small></span><input type="checkbox" data-a11y="${k}" ${P.get(k,'0')==='1'?'checked':''}></label>`).join('')}</div>
  <p class="mnote" style="margin:0">These apply to this phone only, on the home screen and inside every trip.</p></div>`}
 function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
- <div class="prefHub"><div class="prefHero">${TripArt.art(0)}<div><small>ROAMKIN</small><b>${esc(MTP.UI[MTP.cur().ui].name)}</b><span>${esc(MTP.UI[MTP.cur().ui].themes[MTP.cur().eff])} · ${esc(document.documentElement.dataset.layout)}</span></div></div></div>
+ <div class="prefHub"><div class="prefHero">${TripArt.art(0)}<div><small>KIKI ADVENTURES</small><b>${esc(MTP.UI[MTP.cur().ui].name)}</b><span>${esc(MTP.UI[MTP.cur().ui].themes[MTP.cur().eff])} · ${esc(document.documentElement.dataset.layout)}</span></div></div></div>
  <section data-panel="look" data-label="Appearance" data-note="Looks, themes and trip colours">${lookHtml()}</section>
  <section data-panel="sliders" data-label="Layout & style" data-note="Posters, type, spacing and motion">${Studio.choices()}</section>
  <section data-panel="type" data-label="Accessibility" data-note="Text size, contrast and controls">${a11yHtml()}</section>
@@ -526,7 +526,8 @@ function settingsSheet(section=''){const c=cfg();sheet(`<h2>Settings</h2>
  <div class="mrow"><button class="mbtn ghost" data-a="sync">Sync now</button><button class="mbtn ghost" data-a="reload">Check for updates</button></div>
  <div class="mcard"><small class="meye">Storage on this phone</small><div id="mstore">Checking…</div></div>
  <p class="mnote">${esc(BUILD)} · ${TRIPS.length} trip${TRIPS.length===1?'':'s'} found · sync ${SY.live?'working':SY.denied?'refused':'waiting'}</p>${(()=>{let L=[];try{L=JSON.parse(lsGet('mt_log','[]')||'[]')}catch(e){}return L.length?`<details class="mcard" style="padding:10px 14px"><summary class="mnote" style="margin:0">Recent problems (${L.length})</summary><pre style="white-space:pre-wrap;font-size:11px;margin:8px 0 0">${esc(L.join('\n'))}</pre></details>`:''})()}
- </section><section data-panel="lock" data-label="Privacy" data-note="Lock this device"><p>Locking removes the saved passphrase from this device. You’ll need it to reopen your trips.</p><button class="mbtn plain" data-a="lock">Lock app</button></section>`);
+ </section><section data-panel="lock" data-label="Privacy" data-note="Family passphrase and lock"><div class="mcard"><small class="meye">Family passphrase</small><div id="ppv" style="font:600 19px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.04em;margin:6px 0 10px">•••• •••• •••• ••••</div><div class="mrow"><button class="mbtn ghost" data-a="ppshow">Show</button><button class="mbtn ghost" data-a="ppcopy">Copy</button></div><small>To open the app on a new phone or a re-added icon: copy it here, then tap Paste on the lock screen. Share it only within the family.</small></div><p>Locking removes the saved passphrase from this device. Copy it above first.</p><button class="mbtn plain" data-a="lock">Lock app</button></section>`);
+ ppGet();
  const body=document.querySelector('.msheet .msb')
  body.addEventListener('designrestore',refreshSheetLook)
  Studio.setup(body,close,section);
@@ -602,6 +603,8 @@ document.addEventListener('click',async e=>{try{
  else if(a==='wkgo')wkAdd(b.dataset.id);
  else if(a==='wkdel')wkDel(b.dataset.id);
  else if(a==='anadd')anAdd();
+ else if(a==='ppshow'){const v=await ppGet();const e=$('ppv');if(e)e.textContent=v||'Not available offline yet';b.textContent='Shown'}
+ else if(a==='ppcopy'){if(!PPV){toast('One moment, then tap Copy again.');ppGet();return}try{await navigator.clipboard.writeText(PPV);toast('Passphrase copied')}catch(x){const e=$('ppv');if(e){e.textContent=PPV;const r=document.createRange();r.selectNodeContents(e);const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}toast('Selected: tap Copy in the menu')}}
  else if(a==='lock'){if(!arm(b,'lock','Tap again to lock'))return;await dset('mytrips','kv','key',undefined);await dset('an-trip','kv','key',undefined);location.reload()}
  }catch(err){try{console.warn(err)}catch(x){}toast('Something went wrong. Please try again.')}});
 document.addEventListener('input',e=>{if(e.target.id==='mq'){TQ=e.target.value.trim().slice(0,60);drawCards();return}if(e.target.dataset&&e.target.dataset.a11y){window.MTP.set(e.target.dataset.a11y,e.target.checked?'1':'0');return}if(e.target.id==='cxa'||e.target.id==='cxc'){if(e.target.id==='cxc')lsSet('mt_cxc',e.target.value);const o=$('cxo');if(o)o.textContent=cxOut()}
@@ -614,7 +617,9 @@ document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.a11
  document.addEventListener('touchend',async e=>{if(!ok)return;ok=false;if(e.changedTouches[0].clientY-y0>90){toast('Syncing…');await flush();await pull();await refreshTrips()}},{passive:true})})();
 
 /* ---------------- unlock and boot ---------------- */
-function showLock(msg){savedShelf=null;$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Kiki Adventures</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button></form></div>`;
+let PPV='';async function ppGet(){if(PPV)return PPV;try{let r=null;try{r=await fetch('pp.bin',{cache:'no-cache'})}catch(x){}if(!r||!r.ok)r=await caches.match('pp.bin');if(!r)return '';PPV=new TextDecoder().decode(await openBytes(new Uint8Array(await r.arrayBuffer()))).trim();return PPV}catch(e){return ''}}
+function showLock(msg){savedShelf=null;$('mnav').innerHTML='';$('mpane').innerHTML=`<div class="mlock"><form class="mcard" id="mlf"><img src="icon-192.png" width="76" style="border-radius:22%" alt=""><h1>Kiki Adventures</h1><p class="mnote" style="margin:0">Enter the family passphrase once. This phone will remember it.</p><input class="min" id="pp" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" required><div class="merr" id="pe" ${msg?'':'hidden'}>${esc(msg||'')}</div><button class="mbtn" type="submit" id="pb">Unlock</button><button class="mbtn ghost" type="button" id="ppaste">Paste passphrase</button><p class="mnote" style="margin:0">Don’t know it? On a phone where the app is already open: Settings → Privacy → Copy.</p></form></div>`;
+ $('ppaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(!t){showLock('The clipboard is empty. Copy the passphrase first.');return}$('pp').value=t;$('mlf').requestSubmit()}catch(x){$('pp').focus();toast('Long-press the box and choose Paste.')}};
  $('mlf').onsubmit=async ev=>{ev.preventDefault();const pb=$('pb');pb.disabled=true;pb.textContent='Unlocking…';const pass=$('pp').value.trim().toLowerCase().replace(/\s+/g,'');
   try{const P=window.PAYLOAD;const raw=await deriveRaw(pass,unb64(P.salt),P.iter);await setKey(raw);await openBytes(unb64(P.ct));const k=b64(raw);await dset('mytrips','kv','key',k);await dset('an-trip','kv','key',k);await start()}
   catch(e){K=null;showLock('That passphrase did not work. Check it and try again.')}}}
